@@ -91,7 +91,6 @@ export default function Label() {
                     />
                   </div>
 
-                  {/* Label */}
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700">
                       Label *
@@ -109,7 +108,6 @@ export default function Label() {
                     />
                   </div>
 
-                  {/* Submit */}
                   <div>
                     <button
                       type="submit"
