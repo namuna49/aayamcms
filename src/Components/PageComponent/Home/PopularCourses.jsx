@@ -12,7 +12,7 @@ const validationSchema = Yup.object({
     .required("Image is required")
     .test("fileType", "Unsupported file format", (value) => {
       if (!value) return false;
-      if (typeof value === "string") return true; // existing image id from API
+      if (typeof value === "number") return true; // existing image ID
       return (
         value &&
         [
@@ -25,7 +25,7 @@ const validationSchema = Yup.object({
       );
     })
     .test("fileSize", "File too large (max 5MB)", (value) => {
-      if (!value || typeof value === "string") return true;
+      if (!value || typeof value === "number") return true;
       return value.size <= 5 * 1024 * 1024;
     }),
   course: Yup.string()
@@ -58,10 +58,11 @@ export default function PopularCourses() {
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error....</p>;
 
+  const courseData = data?.[0] || {};
+
   return (
     <div className="w-full mt-10">
       <div className="flex justify-between w-11/12 mx-auto gap-10">
-        {/* Left Info */}
         <div>
           <h3 className="text-xl font-semibold border-b-2 w-fit border-red-600 mb-2">
             Popular Courses
@@ -71,22 +72,27 @@ export default function PopularCourses() {
           </p>
         </div>
 
-        {/* Right Form */}
         <div className="w-2/3">
           <div className="w-full flex flex-col gap-12 bg-white rounded-xl shadow-xl p-6">
             <Formik
               enableReinitialize
               initialValues={{
-                imageid: data?.[0]?.courseimageid?.id || "",
-                imageUrl: data?.[0]?.courseimageid?.imageurl || "",
-                course: data?.[0]?.course || "",
-                coursetype: data?.[0]?.coursetype || "",
-                coursetitle: data?.[0]?.coursetitle || "",
-                coursedescription: data?.[0]?.coursedescription || "",
+                imageid: courseData?.courseimageid?.id || "", // use backend key
+                imageUrl: courseData?.courseimageid?.imageurl || "",
+                course: courseData?.course || "",
+                coursetype: courseData?.coursetype || "",
+                coursetitle: courseData?.coursetitle || "",
+                coursedescription: courseData?.coursedescription || "",
               }}
               validationSchema={validationSchema}
               onSubmit={async (values) => {
                 try {
+                  const itemId = courseData?.id;
+                  if (!itemId) {
+                    toast.error("No course found to update");
+                    return;
+                  }
+
                   const formData = new FormData();
                   formData.append("course", values.course);
                   formData.append("coursetype", values.coursetype);
@@ -96,23 +102,18 @@ export default function PopularCourses() {
                     values.coursedescription
                   );
 
+                  // Handle image
                   if (values.imageid instanceof File) {
-                    formData.append("image", values.imageid);
-                  } else {
-                    formData.append("imageid", values.imageid);
-                  }
-
-                  const itemId = data?.[0]?.id;
-                  if (!itemId) {
-                    toast.error("No course found to update");
-                    return;
+                    formData.append("image", values.imageid); // new file upload
+                  } else if (values.imageid) {
+                    formData.append("courseimageid", values.imageid); // existing ID
                   }
 
                   await patchData(`popularcourses/${itemId}`, formData);
                   toast.success("Course updated successfully!");
                 } catch (err) {
+                  console.error("Patch Error:", err);
                   toast.error("Something went wrong. Please try again.");
-                  console.error(err);
                 }
               }}
             >
@@ -154,59 +155,25 @@ export default function PopularCourses() {
                     />
                   </div>
 
-                  {/* Course */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Course *
-                    </label>
-                    <Field
-                      name="course"
-                      type="text"
-                      placeholder="Enter course name"
-                      className="border border-gray-300 px-4 py-2 rounded-md outline-0"
-                    />
-                    <ErrorMessage
-                      name="course"
-                      component="div"
-                      className="text-red-500 text-sm"
-                    />
-                  </div>
-
-                  {/* Course Type */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Course Type *
-                    </label>
-                    <Field
-                      name="coursetype"
-                      type="text"
-                      placeholder="Enter course type (e.g., Online, Offline, Hybrid)"
-                      className="border border-gray-300 px-4 py-2 rounded-md outline-0"
-                    />
-                    <ErrorMessage
-                      name="coursetype"
-                      component="div"
-                      className="text-red-500 text-sm"
-                    />
-                  </div>
-
-                  {/* Course Title */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Course Title *
-                    </label>
-                    <Field
-                      name="coursetitle"
-                      type="text"
-                      placeholder="Enter course title"
-                      className="border border-gray-300 px-4 py-2 rounded-md outline-0"
-                    />
-                    <ErrorMessage
-                      name="coursetitle"
-                      component="div"
-                      className="text-red-500 text-sm"
-                    />
-                  </div>
+                  {/* Course Fields */}
+                  {["course", "coursetype", "coursetitle"].map((field) => (
+                    <div key={field} className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">
+                        {field.charAt(0).toUpperCase() + field.slice(1)} *
+                      </label>
+                      <Field
+                        name={field}
+                        type="text"
+                        placeholder={`Enter ${field}`}
+                        className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                      />
+                      <ErrorMessage
+                        name={field}
+                        component="div"
+                        className="text-red-500 text-sm"
+                      />
+                    </div>
+                  ))}
 
                   {/* Course Description */}
                   <div className="flex flex-col gap-1">
@@ -227,7 +194,6 @@ export default function PopularCourses() {
                     />
                   </div>
 
-                  {/* Submit */}
                   <div>
                     <button
                       type="submit"

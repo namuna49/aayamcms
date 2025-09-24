@@ -1,8 +1,9 @@
 import React from "react";
 import HeroSectionForm from "../PageComponent/Home/HeroSection";
 import ApprovedSection from "../PageComponent/Home/ApprovedSection";
-import Label from "../PageComponent/Home/label";
 import PopularCourses from "../PageComponent/Home/PopularCourses";
+import WhyChooseUs from "../PageComponent/Home/WhyChooseUS";
+import Label from "../PageComponent/Home/Label";
 
 function Home() {
   return (
@@ -11,6 +12,7 @@ function Home() {
       <ApprovedSection />
       <Label />
       <PopularCourses />
+      <WhyChooseUs />
     </div>
   );
 }
