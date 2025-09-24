@@ -1,35 +1,47 @@
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import axios from "axios";
 
 const usePostData = () => {
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
+  const [load, setLoading] = useState(false);
+  const [err, setError] = useState(null);
+  const [response, setResponse] = useState(null);
 
-    const postData = useCallback(async (url, postData) => {
-        if (!url) return;
+  const post = (url, payload, reset) => {
+    setLoading(true);
+    setError(null);
+    setResponse(null);
 
-        setLoading(true);
-        setError(null);
-        setData(null);
+    try {
+      axios
+        // .post(`http://localhost:5000/${url}/`, payload)
+        .post(`https://sitebackend.aayamglobal.com/${url}`, payload)
+        .then((res) => {
+          setResponse(res.data);
+          setTimeout(() => {
 
-        try {
-            const response = await axios.post(
-                `https://sitebackend.aayamglobal.com/${url}`,
-                postData
-            );
-            setData(response.data);
-            return response.data;
-        } catch (err) {
-            console.error("Axios POST error:", err);
-            setError(err);
-            throw err;
-        } finally {
+            reset()
+          }, 200);
+        })
+        .catch((err) => {
+          console.error("Axios POST error:", err);
+          setError(err);
+        })
+        .finally(() => {
+          setTimeout(() => {
             setLoading(false);
-        }
-    }, []);
+          }, 200);
+        });
+    } catch (err) {
+      console.error("Unexpected POST error:", err);
+      setTimeout(() => {
+        setError(err);
+        setLoading(false);
+      }, 200);
 
-    return { data, loading, error, postData };
+    }
+  };
+
+  return { post, load, err, response };
 };
 
 export default usePostData;

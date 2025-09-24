@@ -1,124 +1,150 @@
-import React from "react";
+import React, { useState } from "react";
 import { Field, Form, Formik, ErrorMessage } from "formik";
 import * as Yup from "yup";
-import useGetData from "../../../lib/GetDatas";
-import usePatchData from "../../../lib/PatchData";
-import usePostData from "../../../lib/PostData";
 import toast from "react-hot-toast";
+import useGetData from "../../../lib/GetDatas";
+import usePostData from "../../../lib/PostData";
+import usePatchData from "../../../lib/PatchData";
+import useDeleteData from "../../../lib/DeleteData";
+import { MdDelete } from "react-icons/md";
 
-const validationSchema = Yup.object({
-  count: Yup.number()
-    .required("Count is required")
-    .min(0, "Count cannot be negative")
-    .max(1000000, "Count is too large")
-    .integer("Count must be a whole number")
-    .typeError("Count must be a valid number"),
-  label: Yup.string()
-    .required("Label is required")
-    .min(2, "Label must be at least 2 characters")
-    .max(100, "Label must not exceed 100 characters")
-    .trim(),
+const schema = Yup.object().shape({
+  count: Yup.string().required("Count is required"),
+  label: Yup.string().required("Label is required"),
 });
 
-export default function Label() {
-  const { loading, error, data } = useGetData(`milestonesection`);
-  const { patchData, loading: patchLoading } = usePatchData();
-  const { postData, loading: postLoading } = usePostData();
+export default function Labels() {
+  const { data, loading, error, refetch } = useGetData("milestonesection");
+  const { post, load: postLoading } = usePostData();
+  const { patch, load: patchLoading } = usePatchData();
+  const { deleteData, loading: deleting } = useDeleteData();
 
-  if (loading) return <p className="p-6 text-center">Loading...</p>;
-  if (error)
-    return <p className="p-6 text-center text-red-600">Error loading labels</p>;
+  const [editItem, setEditItem] = useState(null);
 
-  const initialValues = {
-    count: data?.[0]?.count || "",
-    label: data?.[0]?.label || "",
-  };
+  if (loading) return <p>Loading...</p>;
+  if (error) return <p>Error: {error.message}</p>;
 
-  const handleSubmit = async (values, { resetForm }) => {
+  const handleDelete = async (id) => {
     try {
-      if (data && data.length > 0) {
-        const itemId = data[0].id;
-        await patchData(`milestonesection/${itemId}`, values);
-        toast.success("Label updated successfully!");
-      } else {
-        await postData(`milestonesection`, values);
-        toast.success("Label created successfully!");
-      }
-      resetForm();
+      await deleteData(`milestonesection/${id}`);
+      toast.success("Deleted successfully!");
+      setTimeout(() => refetch(), 200);
     } catch (err) {
-      console.error("Error saving label:", err);
-      toast.error("Failed to save label. Please try again");
+      toast.error("Delete failed!");
     }
   };
 
   return (
-    <div className="w-full mt-10">
-      <div className="flex justify-between w-11/12 mx-auto gap-10">
-        <div>
-          <h3 className="text-xl font-semibold border-b-2 w-fit border-red-600 mb-2">
-            Milestone Labels
-          </h3>
+    <div className="w-full py-10">
+      <div className="flex gap-10">
+        <div className="w-[25%]">
+          <h3 className="text-base font-semibold underline mb-2">Milestone Labels</h3>
           <p className="text-sm text-gray-600">
-            Enter a label and count for milestones (e.g., Students, Courses,
-            Awards).
+            Enter count and label for milestones (e.g., Students, Courses, Awards).
           </p>
         </div>
 
-        <div className="w-2/3">
-          <div className="w-full flex flex-col gap-8 bg-white rounded-xl shadow-xl p-6">
+        <div className="w-[75%]">
+          <div className="w-full bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
             <Formik
               enableReinitialize
-              initialValues={initialValues}
-              validationSchema={validationSchema}
-              onSubmit={handleSubmit}
+              initialValues={{
+                count: editItem ? editItem.count : "",
+                label: editItem ? editItem.label : "",
+              }}
+              validationSchema={schema}
+              onSubmit={(values, { resetForm }) => {
+                if (editItem) {
+                  patch("milestonesection", editItem.id, values, resetForm);
+                  setEditItem(null);
+                  toast.success("Updated successfully!");
+                } else {
+                  post("milestonesection", values, resetForm);
+                  toast.success("Created successfully!");
+                }
+                setTimeout(() => refetch(), 200);
+              }}
             >
               {({ handleSubmit }) => (
                 <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
+
+                  {/* Count */}
                   <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Count *
-                    </label>
+                    <label className="text-sm font-medium text-gray-700">Count *</label>
                     <Field
                       name="count"
-                      type="number"
-                      placeholder="Enter count"
+                      type="text"
+                      placeholder="Enter count like 110+ or 90%"
                       className="border border-gray-300 px-4 py-2 rounded-md outline-0"
                     />
-                    <ErrorMessage
-                      name="count"
-                      component="div"
-                      className="text-red-500 text-sm"
-                    />
+                    <ErrorMessage name="count" component="div" className="text-red-500 text-sm" />
                   </div>
 
                   {/* Label */}
                   <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Label *
-                    </label>
+                    <label className="text-sm font-medium text-gray-700">Label *</label>
                     <Field
                       name="label"
                       type="text"
-                      placeholder="Enter label name"
+                      placeholder="Enter label like Courses, Projects"
                       className="border border-gray-300 px-4 py-2 rounded-md outline-0"
                     />
-                    <ErrorMessage
-                      name="label"
-                      component="div"
-                      className="text-red-500 text-sm"
-                    />
+                    <ErrorMessage name="label" component="div" className="text-red-500 text-sm" />
                   </div>
 
-                  {/* Submit */}
-                  <div>
+                  {/* Submit + Cancel  + Update*/}
+                  <div className="flex gap-3">
                     <button
                       type="submit"
-                      disabled={patchLoading || postLoading}
-                      className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
+                      disabled={postLoading || patchLoading}
+                      className="bg-blue-600 hover:bg-blue-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full"
                     >
-                      {patchLoading || postLoading ? "Saving..." : "Save Label"}
+                      {editItem ? (patchLoading ? "Updating..." : "Update") : (postLoading ? "Loading..." : "Submit")}
                     </button>
+
+                    {editItem && (
+                      <button
+                        type="button"
+                        onClick={() => setEditItem(null)}
+                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                      >
+                        Cancel
+                      </button>
+                    )}
                   </div>
+
+                  {/* Data list*/}
+                  <div className="grid grid-cols-4 gap-5 mt-6">
+                    {data.map((val, i) => (
+                      <div
+                        key={val.id}
+                        className='bg-gray-100 group relative overflow-clip 
+                          w-full rounded-md font-semibold shadow-md flex flex-col items-center justify-center py-10'
+                      >
+                        <div className="text-xl font-bold text-gray-600">{val.count}</div>
+                        <div className="text-sm text-center text-red-600  tracking-wide capitalize">{val.label}</div>
+
+                        <div className="flex gap-5 absolute -bottom-10 group-hover:bottom-3 transition-all duration-700 ease-in-out">
+                          {/* Delete */}
+                          <div
+                            onClick={() => handleDelete(val.id)}
+                            className="h-10 w-10 cursor-pointer text-red-600 bg-white flex items-center justify-center"
+                          >
+                            <MdDelete />
+                          </div>
+
+                          {/* Edit */}
+                          <div
+                            onClick={() => setEditItem(val)}
+                            className="h-10 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium rounded"
+                          >
+                            Edit
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
                 </Form>
               )}
             </Formik>
