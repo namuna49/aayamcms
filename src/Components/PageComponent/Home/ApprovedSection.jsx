@@ -1,138 +1,137 @@
-import React from "react";
-import { useFormik } from "formik";
+import React, { useRef } from "react";
+import { ErrorMessage, Field, Form, Formik } from "formik";
 import * as Yup from "yup";
+import useGetData from "../../../lib/GetDatas";
+import usePatchData from "../../../lib/PatchData";
+import toast from "react-hot-toast";
+import JoditEditor from "jodit-react";
 
-const ApprovedSection = () => {
-  const validationSchema = Yup.object({
-    title: Yup.string()
-      .required("Title is required")
-      .min(2, "Title must be at least 2 characters")
-      .max(100, "Title must not exceed 100 characters"),
-    subtitle: Yup.string()
-      .required("Subtitle is required")
-      .min(2, "Subtitle must be at least 2 characters")
-      .max(200, "Subtitle must not exceed 200 characters"),
-    description: Yup.string()
-      .required("Description is required")
-      .min(10, "Description must be at least 10 characters")
-      .max(1000, "Description must not exceed 1000 characters"),
-  });
+const validationSchema = Yup.object({
+  title: Yup.string()
+    .required("Title is required")
+    .min(2, "Title must be at least 2 characters")
+    .max(100, "Title must not exceed 100 characters"),
+  subtitle: Yup.string()
+    .required("Subtitle is required")
+    .min(2, "Subtitle must be at least 2 characters")
+    .max(200, "Subtitle must not exceed 200 characters"),
+  description: Yup.string()
+    .required("Description is required")
+    .min(10, "Description must be at least 10 characters"),
+});
 
-  const formik = useFormik({
-    initialValues: {
-      title: "",
-      subtitle: "",
-      description: "",
-    },
-    validationSchema,
-    onSubmit: (values) => {
-      console.log("Form submitted:", values);
-    },
-  });
+export default function ApprovedSection() {
+  const editor = useRef(null);
+  const { loading, error, data } = useGetData(`aboutsection`);
+  const { patchData, loading: patchLoading } = usePatchData();
+
+  if (loading) return <p>Loading...</p>;
+  if (error) return <p>Error....</p>;
+
+  const formFields = [
+    { name: "title", label: "Title", type: "text" },
+    { name: "subtitle", label: "Subtitle", type: "text" },
+  ];
 
   return (
-    <div className="max-w-xl mx-auto p-6 bg-white rounded-lg shadow-md mt-4">
-      <h2 className="text-2xl font-bold text-gray-800 mb-6">
-        Approved Section
-      </h2>
-
-      <form onSubmit={formik.handleSubmit} className="space-y-6">
+    <div className="w-full mt-10">
+      <div className="flex justify-between w-11/12 mx-auto gap-10">
         <div>
-          <label
-            htmlFor="title"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Title *
-          </label>
-          <input
-            type="text"
-            id="title"
-            name="title"
-            value={formik.values.title}
-            onChange={formik.handleChange}
-            onBlur={formik.handleBlur}
-            className={`w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-              formik.touched.title && formik.errors.title
-                ? "border-red-500"
-                : "border-gray-300"
-            }`}
-            placeholder="Enter title"
-          />
-          {formik.touched.title && formik.errors.title && (
-            <div className="mt-1 text-sm text-red-600">
-              {formik.errors.title}
-            </div>
-          )}
+          <h3 className="text-xl font-semibold border-b-2 w-fit border-red-600 mb-2">
+            Approved Section
+          </h3>
+          <p className="text-sm text-gray-600">
+            Enter the title, subtitle, and description for the approved section.
+          </p>
         </div>
 
-        <div>
-          <label
-            htmlFor="subtitle"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Subtitle *
-          </label>
-          <input
-            type="text"
-            id="subtitle"
-            name="subtitle"
-            value={formik.values.subtitle}
-            onChange={formik.handleChange}
-            onBlur={formik.handleBlur}
-            className={`w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-              formik.touched.subtitle && formik.errors.subtitle
-                ? "border-red-500"
-                : "border-gray-300"
-            }`}
-            placeholder="Enter subtitle"
-          />
-          {formik.touched.subtitle && formik.errors.subtitle && (
-            <div className="mt-1 text-sm text-red-600">
-              {formik.errors.subtitle}
-            </div>
-          )}
-        </div>
+        <div className="w-2/3">
+          <div className="w-full flex flex-col gap-12 bg-white rounded-xl shadow-xl p-6">
+            <Formik
+              enableReinitialize
+              initialValues={{
+                title: data?.[0]?.title || "",
+                subtitle: data?.[0]?.subtitle || "",
+                description: data?.[0]?.description || "",
+              }}
+              validationSchema={validationSchema}
+              onSubmit={async (values) => {
+                try {
+                  const formData = new FormData();
+                  formData.append("title", values.title);
+                  formData.append("subtitle", values.subtitle);
+                  formData.append("description", values.description);
 
-        <div>
-          <label
-            htmlFor="description"
-            className="block text-sm font-medium text-gray-700 mb-2"
-          >
-            Description *
-          </label>
-          <textarea
-            id="description"
-            name="description"
-            value={formik.values.description}
-            onChange={formik.handleChange}
-            onBlur={formik.handleBlur}
-            rows={4}
-            className={`w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 ${
-              formik.touched.description && formik.errors.description
-                ? "border-red-500"
-                : "border-gray-300"
-            }`}
-            placeholder="Enter description"
-          />
-          {formik.touched.description && formik.errors.description && (
-            <div className="mt-1 text-sm text-red-600">
-              {formik.errors.description}
-            </div>
-          )}
-        </div>
+                  const itemId = data?.[0]?.id;
 
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={formik.isSubmitting}
-            className="px-6 py-2 bg-red-700 text-white font-medium rounded-md hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-          >
-            {formik.isSubmitting ? "Saving..." : "Save Approved Section"}
-          </button>
+                  if (!itemId) {
+                    toast.error("No item found to update");
+                    return;
+                  }
+
+                  await patchData(`aboutsection/${itemId}`, formData);
+
+                  toast.success("Approved Section updated successfully");
+                } catch (err) {
+                  toast.error("Something went wrong. Please try again.");
+                  console.error(err);
+                }
+              }}
+            >
+              {({ handleSubmit, setFieldValue, values }) => (
+                <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
+                  {formFields.map((field, i) => (
+                    <div key={i} className="flex flex-col gap-1">
+                      <label className="text-sm capitalize font-medium text-gray-700">
+                        {field.label} *
+                      </label>
+                      <Field
+                        name={field.name}
+                        type={field.type}
+                        placeholder={`Enter ${field.label}`}
+                        className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                      />
+                      <ErrorMessage
+                        name={field.name}
+                        component="div"
+                        className="text-red-500 text-sm"
+                      />
+                    </div>
+                  ))}
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-sm font-medium text-gray-700">
+                      Description *
+                    </label>
+                    <JoditEditor
+                      ref={editor}
+                      value={values.description}
+                      onBlur={(newContent) =>
+                        setFieldValue("description", newContent)
+                      }
+                    />
+                    <ErrorMessage
+                      name="description"
+                      component="div"
+                      className="text-red-500 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <button
+                      type="submit"
+                      disabled={patchLoading}
+                      className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
+                    >
+                      {patchLoading ? "Updating..." : "Submit"}
+                    </button>
+                  </div>
+                </Form>
+              )}
+            </Formik>
+          </div>
         </div>
-      </form>
+      </div>
     </div>
   );
-};
-
-export default ApprovedSection;
+}

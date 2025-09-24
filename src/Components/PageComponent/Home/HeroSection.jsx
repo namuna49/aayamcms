@@ -1,10 +1,11 @@
-import React, { useRef } from 'react';
-import { ErrorMessage, Field, Form, Formik } from 'formik';
-import * as yup from 'yup';
-import { BsImages } from 'react-icons/bs';
-import useGetData from '../../../lib/GetDatas';
-import toast from 'react-hot-toast';
-import JoditEditor from 'jodit-react';
+import React, { useRef } from "react";
+import { ErrorMessage, Field, Form, Formik } from "formik";
+import * as yup from "yup";
+import { BsImages } from "react-icons/bs";
+import useGetData from "../../../lib/GetDatas";
+import toast from "react-hot-toast";
+import JoditEditor from "jodit-react";
+import usePatchData from "../../../lib/PatchData";
 
 const schema = yup.object().shape({
   imageid: yup.string().required("Image is required"),
@@ -16,6 +17,7 @@ const schema = yup.object().shape({
 export default function HeroSection() {
   const editor = useRef(null);
   const { loading, error, data } = useGetData(`herosection`);
+  const { patchData, loading: patchLoading } = usePatchData();
 
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error....</p>;
@@ -28,40 +30,61 @@ export default function HeroSection() {
   return (
     <div className="w-full">
       <div className="flex justify-between w-11/12 mx-auto gap-10">
-        {/* Left Description */}
         <div>
-          <h3 className="text-xl font-semibold border-b-2 w-fit border-red-600 mb-2">HeroSection</h3>
-          <p className="text-sm text-gray-600">Enter the title, image, subtitle, and description.</p>
+          <h3 className="text-xl font-semibold border-b-2 w-fit border-red-600 mb-2">
+            HeroSection
+          </h3>
+          <p className="text-sm text-gray-600">
+            Enter the title, image, subtitle, and description.
+          </p>
         </div>
-
-        {/* Right Form */}
-        <div className='w-2/3'>
+        <div className="w-2/3">
           <div className="w-full flex flex-col gap-12 bg-white rounded-xl shadow-xl p-6">
             <Formik
               enableReinitialize
               initialValues={{
-                imageid: data?.[0]?.herosectionimageid?.id || '',
-                imageUrl: data?.[0]?.herosectionimageid?.imageurl || '',
-                title: data?.[0]?.title || '',
-                subtitle: data?.[0]?.subtitle || '',
-                description: data?.[0]?.description || '',
+                imageid: data?.[0]?.herosectionimageid?.id || "",
+                imageUrl: data?.[0]?.herosectionimageid?.imageurl || "",
+                title: data?.[0]?.title || "",
+                subtitle: data?.[0]?.subtitle || "",
+                description: data?.[0]?.description || "",
               }}
               validationSchema={schema}
-              onSubmit={(values, { resetForm }) => {
+              onSubmit={async (values, { resetForm }) => {
                 try {
-                  console.log(values);
-                  toast.success('HeroSection updated successfully');
-                  resetForm();
+                  const formData = new FormData();
+
+                  formData.append("title", values.title);
+                  formData.append("subtitle", values.subtitle);
+                  formData.append("description", values.description);
+
+                  if (values.imageid instanceof File) {
+                    formData.append("image", values.imageid);
+                  } else {
+                    formData.append("imageid", values.imageid);
+                  }
+
+                  const itemId = data?.[0]?.id;
+
+                  if (!itemId) {
+                    toast.error("No item found to update");
+                    return;
+                  }
+
+                  await patchData(`herosection/${itemId}`, formData);
+
+                  toast.success("HeroSection updated successfully");
+
+                  // Optional: resetForm() if you want to clear the form
+                  // resetForm();
                 } catch (err) {
-                  toast.error('Something went wrong. Please try again.');
+                  toast.error("Something went wrong. Please try again.");
                   console.error(err);
                 }
               }}
             >
               {({ handleSubmit, setFieldValue, values }) => (
                 <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
-
-                  {/* Image */}
                   <div className="flex flex-col gap-1">
                     <label
                       htmlFor="event-image"
@@ -90,44 +113,59 @@ export default function HeroSection() {
                         }
                       }}
                     />
-                    <ErrorMessage name="imageid" component="div" className="text-red-500 text-sm" />
+                    <ErrorMessage
+                      name="imageid"
+                      component="div"
+                      className="text-red-500 text-sm"
+                    />
                   </div>
 
-                  {/* Title & Subtitle */}
                   {formFields.map((field, i) => (
                     <div key={i} className="flex flex-col gap-1">
-                      <label className="text-sm capitalize font-medium text-gray-700">{field.label} *</label>
+                      <label className="text-sm capitalize font-medium text-gray-700">
+                        {field.label} *
+                      </label>
                       <Field
                         name={field.name}
                         type={field.type}
                         placeholder={`Enter ${field.label}`}
                         className="border border-gray-300 px-4 py-2 rounded-md outline-0"
                       />
-                      <ErrorMessage name={field.name} component="div" className="text-red-500 text-sm" />
+                      <ErrorMessage
+                        name={field.name}
+                        component="div"
+                        className="text-red-500 text-sm"
+                      />
                     </div>
                   ))}
 
-                  {/* Description */}
                   <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">Description *</label>
+                    <label className="text-sm font-medium text-gray-700">
+                      Description *
+                    </label>
                     <JoditEditor
                       ref={editor}
                       value={values.description}
-                      onBlur={(newContent) => setFieldValue("description", newContent)}
+                      onBlur={(newContent) =>
+                        setFieldValue("description", newContent)
+                      }
                     />
-                    <ErrorMessage name="description" component="div" className="text-red-500 text-sm" />
+                    <ErrorMessage
+                      name="description"
+                      component="div"
+                      className="text-red-500 text-sm"
+                    />
                   </div>
 
-                  {/* Submit */}
                   <div>
                     <button
                       type="submit"
-                      className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full"
+                      disabled={patchLoading}
+                      className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                     >
-                      Submit
+                      {patchLoading ? "Updating..." : "Submit"}
                     </button>
                   </div>
-
                 </Form>
               )}
             </Formik>

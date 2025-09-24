@@ -15,7 +15,8 @@ const useGetData = (url) => {
 
         try {
             axios
-                .get(`http://localhost:5000/${url}/`)
+                // .get(`http://localhost:5000/${url}/`)
+                .get(`https://sitebackend.aayamglobal.com/${url}`)
                 .then((response) => {
                     setData(response.data);
                 })
