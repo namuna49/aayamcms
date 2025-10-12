@@ -13,7 +13,6 @@ const usePostData = () => {
 
     try {
       axios
-        // .post(`http://localhost:5000/${url}/`, payload)
         .post(`https://sitebackend.aayamglobal.com/${url}`, payload)
         .then((res) => {
           setResponse(res.data);
@@ -44,4 +43,4 @@ const usePostData = () => {
   return { post, load, err, response };
 };
 
-export default usePostData;
+export default usePostData;  

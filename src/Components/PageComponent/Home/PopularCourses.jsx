@@ -1,18 +1,21 @@
-import React, { useRef } from "react";
-import { ErrorMessage, Field, Form, Formik } from "formik";
+import React, { useRef, useState } from "react";
+import { Field, Form, Formik, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { BsImages } from "react-icons/bs";
+import { MdDelete } from "react-icons/md";
 import JoditEditor from "jodit-react";
-import usePatchData from "../../../lib/PatchData";
-import useGetData from "../../../lib/GetDatas";
 import toast from "react-hot-toast";
+import useGetData from "../../../lib/GetDatas";
+import usePostData from "../../../lib/PostData";
+import usePatchData from "../../../lib/PatchData";
+import useDeleteData from "../../../lib/DeleteData";
 
 const validationSchema = Yup.object({
   imageid: Yup.mixed()
     .required("Image is required")
     .test("fileType", "Unsupported file format", (value) => {
       if (!value) return false;
-      if (typeof value === "number") return true; // existing image ID
+      if (typeof value === "number") return true;
       return (
         value &&
         [
@@ -52,75 +55,111 @@ const validationSchema = Yup.object({
 
 export default function PopularCourses() {
   const editor = useRef(null);
-  const { loading, error, data } = useGetData(`popularcourses`);
-  const { patchData, loading: patchLoading } = usePatchData();
+  const { data, loading, error, refetch } = useGetData("popularcourses");
+  const { post, load: postLoading } = usePostData();
+  const { patchData, load: patchLoading } = usePatchData();
+  const { deleteData, loading: deleting } = useDeleteData();
+
+  const [editItem, setEditItem] = useState(null);
 
   if (loading) return <p>Loading...</p>;
-  if (error) return <p>Error....</p>;
+  if (error) return <p>Error: {error.message}</p>;
 
-  const courseData = data?.[0] || {};
+  const handleDelete = async (id) => {
+    try {
+      await deleteData(`popularcourses/${id}`);
+      toast.success("Deleted successfully!");
+      setTimeout(() => refetch(), 200);
+    } catch (err) {
+      toast.error("Delete failed!");
+    }
+  };
+
+  const handleUpdate = async (values, { resetForm }) => {
+    try {
+      const formData = new FormData();
+      formData.append("course", values.course);
+      formData.append("coursetype", values.coursetype);
+      formData.append("coursetitle", values.coursetitle);
+      formData.append("coursedescription", values.coursedescription);
+
+      if (values.imageid instanceof File) {
+        formData.append("image", values.imageid);
+      } else if (values.imageid) {
+        formData.append("courseimageid", values.imageid);
+      }
+
+      await patchData(`popularcourses/${editItem.id}`, formData);
+      toast.success("Updated successfully!");
+      setEditItem(null);
+      resetForm();
+      setTimeout(() => refetch(), 200);
+    } catch (err) {
+      toast.error("Update failed!");
+      console.error("Update error:", err);
+    }
+  };
+
+  const handleCreate = async (values, { resetForm }) => {
+    try {
+      const formData = new FormData();
+      formData.append("course", values.course);
+      formData.append("coursetype", values.coursetype);
+      formData.append("coursetitle", values.coursetitle);
+      formData.append("coursedescription", values.coursedescription);
+
+      if (values.imageid instanceof File) {
+        formData.append("image", values.imageid);
+      }
+
+      await post("popularcourses", formData, resetForm);
+      toast.success("Created successfully!");
+      setTimeout(() => refetch(), 200);
+    } catch (err) {
+      toast.error("Create failed!");
+      console.error("Create error:", err);
+    }
+  };
+
+  const formFields = [
+    { name: "course", label: "Course", type: "text" },
+    { name: "coursetype", label: "Course Type", type: "text" },
+    { name: "coursetitle", label: "Course Title", type: "text" },
+  ];
 
   return (
-    <div className="w-full mt-10">
-      <div className="flex justify-between w-11/12 mx-auto gap-10">
-        <div>
-          <h3 className="text-xl font-semibold border-b-2 w-fit border-red-600 mb-2">
+    <div className="w-full py-10">
+      <div className="flex gap-10">
+        <div className="w-[25%]">
+          <h3 className="text-base font-semibold underline mb-2">
             Popular Courses
           </h3>
           <p className="text-sm text-gray-600">
-            Upload an image and update the course details below.
+            Upload an image and enter course details for popular courses.
           </p>
         </div>
 
-        <div className="w-2/3">
-          <div className="w-full flex flex-col gap-12 bg-white rounded-xl shadow-xl p-6">
+        <div className="w-[75%]">
+          <div className="w-full bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
             <Formik
               enableReinitialize
               initialValues={{
-                imageid: courseData?.courseimageid?.id || "", // use backend key
-                imageUrl: courseData?.courseimageid?.imageurl || "",
-                course: courseData?.course || "",
-                coursetype: courseData?.coursetype || "",
-                coursetitle: courseData?.coursetitle || "",
-                coursedescription: courseData?.coursedescription || "",
+                imageid: editItem?.courseimageid?.id || "",
+                imageUrl: editItem?.courseimageid?.imageurl || "",
+                course: editItem?.course || "",
+                coursetype: editItem?.coursetype || "",
+                coursetitle: editItem?.coursetitle || "",
+                coursedescription: editItem?.coursedescription || "",
               }}
               validationSchema={validationSchema}
-              onSubmit={async (values) => {
-                try {
-                  const itemId = courseData?.id;
-                  if (!itemId) {
-                    toast.error("No course found to update");
-                    return;
-                  }
-
-                  const formData = new FormData();
-                  formData.append("course", values.course);
-                  formData.append("coursetype", values.coursetype);
-                  formData.append("coursetitle", values.coursetitle);
-                  formData.append(
-                    "coursedescription",
-                    values.coursedescription
-                  );
-
-                  // Handle image
-                  if (values.imageid instanceof File) {
-                    formData.append("image", values.imageid); // new file upload
-                  } else if (values.imageid) {
-                    formData.append("courseimageid", values.imageid); // existing ID
-                  }
-
-                  await patchData(`popularcourses/${itemId}`, formData);
-                  toast.success("Course updated successfully!");
-                } catch (err) {
-                  console.error("Patch Error:", err);
-                  toast.error("Something went wrong. Please try again.");
-                }
-              }}
+              onSubmit={editItem ? handleUpdate : handleCreate}
             >
-              {({ handleSubmit, setFieldValue, values }) => (
+              {({ handleSubmit, setFieldValue, values, resetForm }) => (
                 <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
-                  {/* Image Upload */}
                   <div className="flex flex-col gap-1">
+                    <label className="text-sm font-medium text-gray-700">
+                      Course Image *
+                    </label>
                     <label
                       htmlFor="course-image"
                       className="cursor-pointer border border-dashed h-48 flex items-center justify-center rounded-md overflow-hidden"
@@ -155,27 +194,25 @@ export default function PopularCourses() {
                     />
                   </div>
 
-                  {/* Course Fields */}
-                  {["course", "coursetype", "coursetitle"].map((field) => (
-                    <div key={field} className="flex flex-col gap-1">
+                  {formFields.map((field, i) => (
+                    <div key={i} className="flex flex-col gap-1">
                       <label className="text-sm font-medium text-gray-700">
-                        {field.charAt(0).toUpperCase() + field.slice(1)} *
+                        {field.label} *
                       </label>
                       <Field
-                        name={field}
-                        type="text"
-                        placeholder={`Enter ${field}`}
+                        name={field.name}
+                        type={field.type}
+                        placeholder={`Enter ${field.label.toLowerCase()}`}
                         className="border border-gray-300 px-4 py-2 rounded-md outline-0"
                       />
                       <ErrorMessage
-                        name={field}
+                        name={field.name}
                         component="div"
                         className="text-red-500 text-sm"
                       />
                     </div>
                   ))}
 
-                  {/* Course Description */}
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700">
                       Course Description *
@@ -194,14 +231,86 @@ export default function PopularCourses() {
                     />
                   </div>
 
-                  <div>
+                  <div className="flex gap-3">
                     <button
                       type="submit"
-                      disabled={patchLoading}
+                      disabled={postLoading || patchLoading}
                       className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                     >
-                      {patchLoading ? "Updating..." : "Save Course"}
+                      {editItem
+                        ? patchLoading
+                          ? "Updating..."
+                          : "Update"
+                        : postLoading
+                        ? "Creating..."
+                        : "Create"}
                     </button>
+
+                    {editItem && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditItem(null);
+                          resetForm();
+                        }}
+                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-5 mt-6">
+                    {data.map((item) => (
+                      <div
+                        key={item.id}
+                        className="border border-gray-200 group relative overflow-clip 
+                          w-full rounded-lg font-semibold shadow-md p-6"
+                      >
+                        <div className="flex gap-6">
+                          <div className="w-1/3">
+                            <img
+                              src={item.courseimageid?.imageurl}
+                              alt={item.course}
+                              className="w-full h-40 object-cover rounded-md"
+                            />
+                          </div>
+                          <div className="w-2/3 flex flex-col gap-3">
+                            <h3 className="text-lg font-bold text-gray-800">
+                              {item.course}
+                            </h3>
+                            <p className="text-sm text-gray-600">
+                              {item.coursetype}
+                            </p>
+                            <p className="text-sm font-medium text-gray-700">
+                              {item.coursetitle}
+                            </p>
+                            <div
+                              className="text-sm text-gray-700 prose prose-sm max-w-none"
+                              dangerouslySetInnerHTML={{
+                                __html: item.coursedescription,
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex gap-5 absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                          <button
+                            onClick={() => handleDelete(item.id)}
+                            className="h-10 w-10 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded shadow-md border"
+                          >
+                            <MdDelete />
+                          </button>
+
+                          <button
+                            onClick={() => setEditItem(item)}
+                            className="h-10 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium rounded shadow-md border"
+                          >
+                            Edit
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </Form>
               )}

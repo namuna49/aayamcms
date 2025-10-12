@@ -16,17 +16,17 @@ function Slider() {
   const navs = [
     {
       name: "Home",
-      //   path: "/",
+      path: "/",
       icon: <FiHome size={18} />,
     },
     {
       name: "About",
-      //   path: "/about",
+      path: "/about",
       icon: <FiInfo size={18} />,
     },
     {
       name: "Courses",
-      //   path: "/courses",
+      path: "/courses",
       icon: <FiBookOpen size={18} />,
     },
 
@@ -39,34 +39,35 @@ function Slider() {
 
     {
       name: "Blogs",
-      //   path: "/blogs",
+      path: "/blogs",
       icon: <FiFileText size={18} />,
     },
 
     {
-      name: "Team",
-      //   path: "/team",
+      name: "Notices",
+      path: "/notices",
       icon: <FiChrome size={18} />,
     },
     {
       name: "ContactUs",
-      //   path: "/contactus",
+      path: "/contactus",
       icon: <FiVoicemail size={18} />,
     },
     {
-      name: "PageSection",
-      //   path: "/pagesection",
+      name: "Pages",
+      path: "/pages",
       icon: <FiVoicemail size={18} />,
     },
     {
-      name: "UsefulLink",
-      //   path: "/usefullink",
+      name: "Images",
+      path: "/images",
       icon: <FiLink size={18} />,
     },
+
     {
-      name: "Footer",
-      //   path: "/footer",
-      icon: <FiAward size={18} />,
+      name: "Logo",
+      path: "/logo",
+      icon: <FiLink size={18} />,
     },
   ];
 
@@ -81,7 +82,7 @@ function Slider() {
           {navs.map((val, i) => (
             <Link
               key={i}
-              to="#"
+              to={val.path || "#"}
               className="group flex items-center p-3 rounded-lg transition-all duration-200
                          hover:bg-red-700 hover:text-white
                          border-l-4 border-transparent hover:border-red-800"

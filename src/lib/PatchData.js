@@ -16,7 +16,12 @@ const usePatchData = () => {
         try {
             const response = await axios.patch(
                 `https://sitebackend.aayamglobal.com/${url}`,
-                patchData
+                patchData,
+                {
+                    headers: {
+                        'Content-Type': 'application/json', 
+                    }
+                }
             );
             setData(response.data);
             return response.data;
@@ -28,7 +33,8 @@ const usePatchData = () => {
             setLoading(false);
         }
     }, []);
+
     return { data, loading, error, patchData };
 };
-export default usePatchData;
 
+export default usePatchData;

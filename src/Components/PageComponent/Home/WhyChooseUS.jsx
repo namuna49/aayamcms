@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { Formik, Form, Field, FieldArray, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { BsImages } from "react-icons/bs";
@@ -6,50 +6,39 @@ import toast from "react-hot-toast";
 import JoditEditor from "jodit-react";
 import useGetData from "../../../lib/GetDatas";
 import usePatchData from "../../../lib/PatchData";
+import { MdDelete } from "react-icons/md";
 
 const schema = Yup.object().shape({
-  title: Yup.string()
-    .required("Title is required")
-    .min(2, "Title must be at least 2 characters")
-    .max(200, "Title must not exceed 200 characters"),
-  description: Yup.string()
-    .required("Description is required")
-    .min(10, "Description must be at least 10 characters"),
+  title: Yup.string().required("Title is required"),
+  description: Yup.string().required("Description is required"),
   options: Yup.array()
     .of(Yup.string().required("Option cannot be empty"))
     .min(1, "At least one option is required"),
-  imageid: Yup.mixed()
-    .required("Image is required")
-    .test("fileType", "Unsupported file format", (value) => {
-      if (!value) return false;
-      if (typeof value === "number") return true;
-      return [
-        "image/jpeg",
-        "image/png",
-        "image/jpg",
-        "image/gif",
-        "image/webp",
-      ].includes(value.type);
-    })
-    .test("fileSize", "File too large (max 5MB)", (value) => {
-      if (!value || typeof value === "number") return true;
-      return value.size <= 5 * 1024 * 1024;
-    }),
+  imageid: Yup.mixed().required("Image is required"),
 });
 
 export default function WhyChooseUs() {
   const editor = useRef(null);
-  const { loading, error, data } = useGetData("whychooseus");
+  const { data, loading, error, refetch } = useGetData("whychooseus");
   const { patchData, loading: patchLoading } = usePatchData();
+  const [editItem, setEditItem] = useState(null);
 
   if (loading) return <p>Loading...</p>;
-  if (error) return <p>Error loading data...</p>;
+  if (error) return <p>Error: {error.message}</p>;
+
+  const handleDelete = async (id) => {
+    try {
+      toast.error("Delete functionality requires DELETE hook");
+    } catch (err) {
+      toast.error("Delete failed!");
+    }
+  };
 
   return (
-    <div className="w-full mt-10">
-      <div className="flex justify-between w-11/12 mx-auto gap-10">
-        <div>
-          <h3 className="text-xl font-semibold border-b-2 w-fit border-red-600 mb-2">
+    <div className="w-full py-10">
+      <div className="flex gap-10">
+        <div className="w-[25%]">
+          <h3 className="text-base font-semibold underline mb-2">
             Why Choose Us
           </h3>
           <p className="text-sm text-gray-600">
@@ -57,19 +46,19 @@ export default function WhyChooseUs() {
           </p>
         </div>
 
-        <div className="w-2/3">
-          <div className="w-full flex flex-col gap-12 bg-white rounded-xl shadow-xl p-6">
+        <div className="w-[75%]">
+          <div className="w-full bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
             <Formik
               enableReinitialize
               initialValues={{
-                title: data?.[0]?.title || "",
-                description: data?.[0]?.description || "",
-                options: data?.[0]?.options?.length ? data[0].options : [""],
-                imageid: data?.[0]?.imageid || "",
-                imageUrl: data?.[0]?.imageUrl || "",
+                title: editItem ? editItem.title : "",
+                description: editItem ? editItem.description : "",
+                options: editItem?.options?.length ? editItem.options : [""],
+                imageid: editItem ? editItem.imageid : "",
+                imageUrl: editItem ? editItem.imageUrl : "",
               }}
               validationSchema={schema}
-              onSubmit={async (values) => {
+              onSubmit={async (values, { resetForm }) => {
                 try {
                   const formData = new FormData();
                   formData.append("title", values.title);
@@ -84,22 +73,24 @@ export default function WhyChooseUs() {
                     formData.append("imageid", values.imageid);
                   }
 
-                  const itemId = data?.[0]?.id;
-                  if (!itemId) {
-                    toast.error("No item found to update");
-                    return;
+                  if (editItem) {
+                    await patchData(`whychooseus/${editItem.id}`, formData);
+                    setEditItem(null);
+                    toast.success("Updated successfully!");
+                  } else {
+                    // POST functionality would go here
+                    toast.success("Create functionality requires POST hook");
                   }
-
-                  await patchData(`whychooseus/${itemId}`, formData);
-                  toast.success("Updated successfully!");
+                  resetForm();
+                  setTimeout(() => refetch(), 200);
                 } catch (err) {
                   console.error(err);
                   toast.error("Something went wrong. Please try again.");
                 }
               }}
             >
-              {({ values, setFieldValue }) => (
-                <Form className="flex flex-col gap-6">
+              {({ values, setFieldValue, handleSubmit }) => (
+                <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
                   <div className="flex flex-col gap-1">
                     <label
                       htmlFor="image"
@@ -184,7 +175,7 @@ export default function WhyChooseUs() {
                           <button
                             type="button"
                             onClick={() => push("")}
-                            className="mt-1 text-blue-600 font-semibold"
+                            className="mt-1 text-red-600 font-semibold"
                           >
                             Add Option
                           </button>
@@ -216,13 +207,71 @@ export default function WhyChooseUs() {
                     />
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={patchLoading}
-                    className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
-                  >
-                    {patchLoading ? "Updating..." : "Submit"}
-                  </button>
+                  <div className="flex gap-3">
+                    <button
+                      type="submit"
+                      disabled={patchLoading}
+                      className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full"
+                    >
+                      {editItem
+                        ? patchLoading
+                          ? "Updating..."
+                          : "Update"
+                        : "Submit"}
+                    </button>
+
+                    {editItem && (
+                      <button
+                        type="button"
+                        onClick={() => setEditItem(null)}
+                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Display Existing Data */}
+                  <div className="grid grid-cols-2 gap-5 mt-6">
+                    {data.map((val, i) => (
+                      <div
+                        key={val.id}
+                        className="bg-gray-100 group relative overflow-clip 
+                          w-full rounded-md font-semibold shadow-md flex flex-col items-center justify-center py-10"
+                      >
+                        {val.imageUrl && (
+                          <img
+                            src={val.imageUrl}
+                            alt={val.title}
+                            className="h-20 w-20 object-cover rounded-full mb-4"
+                          />
+                        )}
+                        <div className="text-xl font-bold text-gray-600 text-center">
+                          {val.title}
+                        </div>
+                        <div className="text-sm text-center text-red-600 tracking-wide capitalize mt-2">
+                          {val.options?.join(", ")}
+                        </div>
+
+                        <div className="flex gap-5 absolute -bottom-10 group-hover:bottom-3 transition-all duration-700 ease-in-out">
+                          <div
+                            onClick={() => handleDelete(val.id)}
+                            className="h-10 w-10 cursor-pointer text-red-600 bg-white flex items-center justify-center"
+                          >
+                            <MdDelete />
+                          </div>
+
+                          {/* Edit */}
+                          <div
+                            onClick={() => setEditItem(val)}
+                            className="h-10 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium rounded"
+                          >
+                            Edit
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </Form>
               )}
             </Formik>
