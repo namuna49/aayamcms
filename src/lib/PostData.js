@@ -13,13 +13,15 @@ const usePostData = () => {
 
     try {
       axios
-        .post(`https://sitebackend.aayamglobal.com/${url}`, payload)
+        .post(`http://localhost:5000/${url}/`, payload)
+        // .post(`https://sitebackend.aayamglobal.com/${url}/`, payload)
         .then((res) => {
           setResponse(res.data);
           setTimeout(() => {
 
             reset()
           }, 200);
+          // toast.success("Milestone has been added successfully||")
         })
         .catch((err) => {
           console.error("Axios POST error:", err);
@@ -31,6 +33,7 @@ const usePostData = () => {
           }, 200);
         });
     } catch (err) {
+      // catches synchronous errors (not Axios .catch)
       console.error("Unexpected POST error:", err);
       setTimeout(() => {
         setError(err);
@@ -43,4 +46,4 @@ const usePostData = () => {
   return { post, load, err, response };
 };
 
-export default usePostData;  
+export default usePostData;

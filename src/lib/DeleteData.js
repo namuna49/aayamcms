@@ -1,34 +1,40 @@
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import axios from "axios";
+import toast from "react-hot-toast";
 
 const useDeleteData = () => {
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [response, setResponse] = useState(null);
 
-    const deleteData = useCallback(async (url) => {
-        if (!url) return;
+  const deleteData = (url) => {
+    setLoading(true);
+    setError(null);
+    setResponse(null);
 
-        setLoading(true);
-        setError(null);
-        setData(null);
+    try {
+      axios
+        .delete(`http://localhost:5000/${url}`)
+        // .delete(`https://sitebackend.aayamglobal.com/${url}`)
+        .then((res) => {
+          setResponse(res.data);
+          toast.error('data has been deleted')
+        })
+        .catch((err) => {
+          console.error("DELETE error:", err);
+          setError(err);
+        })
+        .finally(() => {
+          setLoading(false);
+        });
+    } catch (err) {
+      console.error("Unexpected DELETE error:", err);
+      setError(err);
+      setLoading(false);
+    }
+  };
 
-        try {
-            const response = await axios.delete(
-                `https://sitebackend.aayamglobal.com/${url}`
-            );
-            setData(response.data);
-            return response.data;
-        } catch (err) {
-            console.error("Axios DELETE error:", err);
-            setError(err);
-            throw err;
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    return { data, loading, error, deleteData };
+  return { deleteData, loading, error, response };
 };
 
 export default useDeleteData;
