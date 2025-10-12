@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   FiAward,
   FiBookOpen,
@@ -10,9 +10,18 @@ import {
   FiLink,
   FiVoicemail,
 } from "react-icons/fi";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 function Slider() {
+  const location = useLocation();
+  const [activeNav, setActiveNav] = useState("");
+
+  useEffect(() => {
+    const savedActiveNav =
+      localStorage.getItem("activeNav") || location.pathname;
+    setActiveNav(savedActiveNav);
+  }, [location.pathname]);
+
   const navs = [
     {
       name: "Home",
@@ -29,20 +38,16 @@ function Slider() {
       path: "/courses",
       icon: <FiBookOpen size={18} />,
     },
-
     {
       name: "Events",
-
-      //   path: "/events",
+      path: "/events",
       icon: <FiCalendar size={18} />,
     },
-
     {
       name: "Blogs",
       path: "/blogs",
       icon: <FiFileText size={18} />,
     },
-
     {
       name: "Notices",
       path: "/notices",
@@ -63,13 +68,17 @@ function Slider() {
       path: "/images",
       icon: <FiLink size={18} />,
     },
-
     {
       name: "Logo",
       path: "/logo",
       icon: <FiLink size={18} />,
     },
   ];
+
+  const handleNavClick = (path) => {
+    setActiveNav(path);
+    localStorage.setItem("activeNav", path);
+  };
 
   return (
     <div className="w-full h-full bg-white text-black border-r-2 border-red-700">
@@ -83,12 +92,20 @@ function Slider() {
             <Link
               key={i}
               to={val.path || "#"}
-              className="group flex items-center p-3 rounded-lg transition-all duration-200
-                         hover:bg-red-700 hover:text-white
-                         border-l-4 border-transparent hover:border-red-800"
+              onClick={() => handleNavClick(val.path)}
+              className={`flex items-center p-3 rounded-lg transition-all duration-200 border-l-4
+                         ${
+                           activeNav === val.path
+                             ? "bg-red-700 text-white border-red-800"
+                             : "border-transparent text-gray-700 hover:bg-red-100 hover:text-red-700"
+                         }`}
             >
               <div className="flex items-center space-x-3">
-                <div className="text-red-700 group-hover:text-white">
+                <div
+                  className={`${
+                    activeNav === val.path ? "text-white" : "text-red-700"
+                  }`}
+                >
                   {val.icon}
                 </div>
                 <div className="text-sm font-medium">{val.name}</div>

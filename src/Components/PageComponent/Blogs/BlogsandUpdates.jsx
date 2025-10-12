@@ -6,7 +6,12 @@ import useGetData from "../../../lib/GetDatas";
 import usePostData from "../../../lib/PostData";
 import usePatchData from "../../../lib/PatchData";
 import useDeleteData from "../../../lib/DeleteData";
-import { MdDelete, MdCloudUpload, MdCalendarToday } from "react-icons/md";
+import {
+  MdDelete,
+  MdCloudUpload,
+  MdCalendarToday,
+  MdEdit,
+} from "react-icons/md";
 
 const schema = Yup.object().shape({
   blogtitle: Yup.string().required("Blog title is required"),
@@ -444,7 +449,7 @@ export default function BlogsandUpdates() {
                       }}
                       className="h-8 w-8 bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center rounded-full shadow transition-colors"
                     >
-                      <MdCloudUpload size={16} />
+                      <MdEdit size={16} />
                     </button>
                   </div>
                 </div>
@@ -453,7 +458,7 @@ export default function BlogsandUpdates() {
 
             {blogsData.length === 0 && (
               <div className="text-center py-12">
-                <div className="text-gray-400 text-6xl mb-4">📝</div>
+                <div className="text-gray-400 text-6xl mb-4"></div>
                 <h3 className="text-lg font-semibold text-gray-600 mb-2">
                   No Blogs Found
                 </h3>

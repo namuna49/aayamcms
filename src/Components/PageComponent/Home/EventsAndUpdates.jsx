@@ -119,7 +119,6 @@ export default function EventsAndUpdates() {
                       className="text-red-500 text-sm"
                     />
                   </div>
-                  {/* Event Description */}
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700">
                       Event Description *
@@ -136,7 +135,6 @@ export default function EventsAndUpdates() {
                       className="text-red-500 text-sm"
                     />
                   </div>
-                  {/* Buttons */}
                   <div className="flex gap-3">
                     <button
                       type="submit"
@@ -156,7 +154,6 @@ export default function EventsAndUpdates() {
                     )}
                   </div>
 
-                  {/* Cards List */}
                   <div className="grid grid-cols-3 gap-5 mt-6">
                     {data.map((val) => (
                       <div

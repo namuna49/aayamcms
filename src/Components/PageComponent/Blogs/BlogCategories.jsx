@@ -134,7 +134,6 @@ export default function BlogCategories() {
                             <MdDelete />
                           </div>
 
-                          {/* Edit */}
                           <div
                             onClick={() => setEditItem(val)}
                             className="h-10 w-16 cursor-pointer text-gray-600 bg-white flex items-center justify-center font-medium rounded"

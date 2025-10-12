@@ -2,13 +2,11 @@ import React, { useRef, useState } from "react";
 import { Field, Form, Formik, ErrorMessage } from "formik";
 import * as yup from "yup";
 import { BsImages } from "react-icons/bs";
-import { MdDelete } from "react-icons/md";
 import toast from "react-hot-toast";
 import JoditEditor from "jodit-react";
 import useGetData from "../../../lib/GetDatas";
-import usePostData from "../../../lib/PostData";
 import usePatchData from "../../../lib/PatchData";
-import useDeleteData from "../../../lib/DeleteData";
+import usePostData from "../../../lib/PostData";
 
 const schema = yup.object().shape({
   title: yup.string().required("Title is required"),
@@ -18,18 +16,15 @@ const schema = yup.object().shape({
 export default function OurVision() {
   const editor = useRef(null);
   const { data, loading, error, refetch } = useGetData("ourvision");
-  const { post, load: postLoading } = usePostData();
   const { patchData, load: patchLoading } = usePatchData();
-  const { deleteData, loading: deleting } = useDeleteData();
+  const { postData, load: postLoading } = usePostData();
 
-  const [editItem, setEditItem] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
 
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error.message}</p>;
 
-  // Handle image upload separately
   const handleImageUpload = async (file) => {
     if (!file) return null;
     setUploading(true);
@@ -62,24 +57,20 @@ export default function OurVision() {
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleUpdate = async (values) => {
     try {
-      await deleteData(`ourvision/${id}`);
-      toast.success("Deleted successfully!");
-      setTimeout(() => refetch(), 200);
-    } catch (err) {
-      toast.error("Delete failed!");
-    }
-  };
+      const visionItem = data && data.length > 0 ? data[0] : null;
 
-  const handleUpdate = async (values, { resetForm }) => {
-    try {
-      let imageData = editItem?.imageid || {};
+      if (!visionItem) {
+        toast.error("No data found to update!");
+        return;
+      }
 
-      // If new file is selected, upload it first
+      let imageData = visionItem?.imageid || {};
+
       if (selectedFile) {
         const uploadedImage = await handleImageUpload(selectedFile);
-        if (!uploadedImage) return; // Stop if upload failed
+        if (!uploadedImage) return;
         imageData = uploadedImage;
       }
 
@@ -89,25 +80,23 @@ export default function OurVision() {
         description: values.description,
       };
 
-      await patchData(`ourvision/${editItem.id}`, payload);
+      await patchData(`ourvision/${visionItem.id}`, payload);
       toast.success("Updated successfully!");
-      setEditItem(null);
       setSelectedFile(null);
-      resetForm();
-      setTimeout(() => refetch(), 200);
+      refetch();
     } catch (err) {
-      toast.error("Update failed!");
+      toast.error(err.response?.data?.message || "Update failed!");
       console.error("Update error:", err);
     }
   };
 
-  const handleCreate = async (values, { resetForm }) => {
+  const handleCreate = async (values) => {
     try {
-      // Upload image first if file is selected
       let imageData = {};
+
       if (selectedFile) {
         const uploadedImage = await handleImageUpload(selectedFile);
-        if (!uploadedImage) return; // Stop if upload failed
+        if (!uploadedImage) return;
         imageData = uploadedImage;
       }
 
@@ -117,17 +106,19 @@ export default function OurVision() {
         description: values.description,
       };
 
-      await post("ourvision", payload, resetForm);
-      toast.success("Created successfully!");
+      await postData("ourvision", payload);
+      toast.success("Vision created successfully!");
       setSelectedFile(null);
-      setTimeout(() => refetch(), 200);
+      refetch();
     } catch (err) {
-      toast.error("Create failed!");
+      toast.error(err.response?.data?.message || "Create failed!");
       console.error("Create error:", err);
     }
   };
 
   const formFields = [{ name: "title", label: "Title", type: "text" }];
+
+  const visionItem = data && data.length > 0 ? data[0] : null;
 
   return (
     <div className="w-full py-10">
@@ -137,7 +128,9 @@ export default function OurVision() {
             Our Vision Section
           </h3>
           <p className="text-sm text-gray-600">
-            Enter the title, image, and description for the vision section.
+            {visionItem
+              ? "Update the title, image, and description for the vision section."
+              : "Create a new vision section with title, image, and description."}
           </p>
         </div>
 
@@ -146,60 +139,60 @@ export default function OurVision() {
             <Formik
               enableReinitialize
               initialValues={{
-                title: editItem?.title || "",
-                description: editItem?.description || "",
+                title: visionItem?.title || "",
+                description: visionItem?.description || "",
               }}
               validationSchema={schema}
-              onSubmit={editItem ? handleUpdate : handleCreate}
+              onSubmit={visionItem ? handleUpdate : handleCreate}
             >
               {({ handleSubmit, setFieldValue, values, resetForm }) => (
                 <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700">
-                      Image {!editItem && "*"}
+                      Image {!visionItem && "(Optional)"}
                     </label>
-                    <label
-                      htmlFor="vision-image"
-                      className="cursor-pointer border border-dashed h-48 flex items-center justify-center rounded-md overflow-hidden"
-                    >
+                    <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-xl p-6 cursor-pointer hover:border-[#166a63] transition">
                       {selectedFile ? (
                         <img
                           src={URL.createObjectURL(selectedFile)}
                           alt="preview"
-                          className="h-full w-full object-contain"
+                          className="w-48 h-48 object-cover rounded-lg mb-4 shadow-md"
                         />
-                      ) : editItem?.imageid?.url ? (
+                      ) : visionItem?.imageid?.url ? (
                         <img
-                          src={editItem.imageid.url}
+                          src={visionItem.imageid.url}
                           alt="preview"
-                          className="h-full w-full object-contain"
+                          className="w-48 h-48 object-cover rounded-lg mb-4 shadow-md"
                         />
                       ) : (
-                        <div className="flex flex-col items-center">
-                          <BsImages className="text-gray-300 text-5xl mb-2" />
-                          <span className="text-sm text-gray-500">
-                            {uploading ? "Uploading..." : "Upload Image"}
-                          </span>
-                        </div>
+                        <BsImages className="text-gray-300 text-5xl mb-4" />
                       )}
-                    </label>
-                    <input
-                      id="vision-image"
-                      type="file"
-                      className="hidden"
-                      accept="image/*"
-                      onChange={(e) => {
-                        const file = e.target.files[0];
-                        if (file) {
-                          setSelectedFile(file);
-                        }
-                      }}
-                    />
-                    {!editItem && !selectedFile && (
-                      <div className="text-red-500 text-sm">
-                        Image is required
-                      </div>
-                    )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (file) {
+                            setSelectedFile(file);
+                          }
+                        }}
+                        className="hidden"
+                        id="vision-image"
+                        disabled={uploading}
+                      />
+                      <label
+                        htmlFor="vision-image"
+                        className={`text-gray-500 cursor-pointer ${
+                          uploading ? "opacity-50 cursor-not-allowed" : ""
+                        }`}
+                      >
+                        {uploading
+                          ? "Uploading..."
+                          : selectedFile || visionItem?.imageid?.url
+                          ? "Change Image"
+                          : "Upload Image"}
+                      </label>
+                    </div>
                   </div>
 
                   {formFields.map((field, i) => (
@@ -242,85 +235,17 @@ export default function OurVision() {
                   <div className="flex gap-3">
                     <button
                       type="submit"
-                      disabled={postLoading || patchLoading || uploading}
+                      disabled={patchLoading || postLoading || uploading}
                       className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                     >
                       {uploading
                         ? "Uploading..."
-                        : editItem
-                        ? patchLoading
-                          ? "Updating..."
-                          : "Update"
-                        : postLoading
-                        ? "Creating..."
-                        : "Create"}
+                        : patchLoading || postLoading
+                        ? "Saving..."
+                        : visionItem
+                        ? "Update Our Vision"
+                        : "Create Our Vision"}
                     </button>
-
-                    {editItem && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditItem(null);
-                          setSelectedFile(null);
-                          resetForm();
-                        }}
-                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
-                      >
-                        Cancel
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-5 mt-6">
-                    {data.map((item) => (
-                      <div
-                        key={item.id}
-                        className="border border-gray-200 group relative overflow-clip 
-                          w-full rounded-lg font-semibold shadow-md p-6"
-                      >
-                        <div className="flex gap-6">
-                          <div className="w-1/3">
-                            {item.imageid?.url && (
-                              <img
-                                src={item.imageid.url}
-                                alt={item.title}
-                                className="w-full h-40 object-cover rounded-md"
-                              />
-                            )}
-                          </div>
-                          <div className="w-2/3 flex flex-col gap-3">
-                            <h3 className="text-lg font-bold text-gray-800">
-                              {item.title}
-                            </h3>
-                            <div
-                              className="text-sm text-gray-700 prose prose-sm max-w-none"
-                              dangerouslySetInnerHTML={{
-                                __html: item.description,
-                              }}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex gap-5 absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                          <button
-                            onClick={() => handleDelete(item.id)}
-                            className="h-10 w-10 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded shadow-md border"
-                          >
-                            <MdDelete />
-                          </button>
-
-                          <button
-                            onClick={() => {
-                              setEditItem(item);
-                              setSelectedFile(null);
-                            }}
-                            className="h-10 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium rounded shadow-md border"
-                          >
-                            Edit
-                          </button>
-                        </div>
-                      </div>
-                    ))}
                   </div>
                 </Form>
               )}

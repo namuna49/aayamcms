@@ -42,14 +42,13 @@ export default function Eligibility() {
 
   const handleUpdate = async (values, { resetForm }) => {
     try {
-      const formData = new FormData();
-      formData.append("title", values.title);
-      formData.append("description", values.description);
-      if (values.topimageid instanceof File) {
-        formData.append("topimageid", values.topimageid);
-      }
+      const payload = {
+        title: values.title,
+        description: values.description,
+        topimageid: values.topimageid,
+      };
 
-      await patchData(`eligibilityherosection/${editItem.id}`, formData);
+      await patchData(`eligibilityherosection/${editItem.id}`, payload);
       toast.success("Updated successfully!");
       setEditItem(null);
       setPreviewImage(null);
@@ -63,12 +62,13 @@ export default function Eligibility() {
 
   const handleCreate = async (values, { resetForm }) => {
     try {
-      const formData = new FormData();
-      formData.append("title", values.title);
-      formData.append("description", values.description);
-      formData.append("topimageid", values.topimageid);
+      const payload = {
+        title: values.title,
+        description: values.description,
+        topimageid: values.topimageid,
+      };
 
-      await post("eligibilityherosection", formData, resetForm);
+      await post("eligibilityherosection", payload, resetForm);
       toast.success("Created successfully!");
       setPreviewImage(null);
       setTimeout(() => refetch(), 200);
@@ -120,7 +120,6 @@ export default function Eligibility() {
             >
               {({ handleSubmit, resetForm, setFieldValue, values }) => (
                 <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
-                  {/* Top Image Upload */}
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700">
                       Top Image *
@@ -172,16 +171,14 @@ export default function Eligibility() {
                     <input
                       id="topimageid"
                       name="topimageid"
-                      type="file"
-                      className="hidden"
-                      accept="image/*"
+                      type="text"
+                      placeholder="Enter image URL"
+                      className="border border-gray-300 px-4 py-2 rounded-md outline-0 focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-colors"
                       onChange={(e) => {
-                        const file = e.target.files[0];
-                        if (file) {
-                          setFieldValue("topimageid", file);
-                          setPreviewImage(URL.createObjectURL(file));
-                        }
+                        setFieldValue("topimageid", e.target.value);
+                        setPreviewImage(e.target.value);
                       }}
+                      value={values.topimageid || ""}
                     />
                     <ErrorMessage
                       name="topimageid"
@@ -190,7 +187,6 @@ export default function Eligibility() {
                     />
                   </div>
 
-                  {/* Form Fields */}
                   {formFields.map((field, i) => (
                     <div key={i} className="flex flex-col gap-1">
                       <label className="text-sm capitalize font-medium text-gray-700">
@@ -220,20 +216,19 @@ export default function Eligibility() {
                     </div>
                   ))}
 
-                  {/* Buttons */}
-                  <div className="flex gap-3">
+                  <div className="flex items-center gap-3 mt-4">
                     <button
                       type="submit"
                       disabled={postLoading || patchLoading}
-                      className="bg-red-600 hover:bg-red-700 disabled:hover:bg-gray-400 transition-colors text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed shadow-sm"
+                      className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-md transition-all disabled:opacity-50"
                     >
                       {editItem
                         ? patchLoading
                           ? "Updating..."
                           : "Update"
                         : postLoading
-                        ? "Creating..."
-                        : "Create"}
+                        ? "Saving..."
+                        : "Submit"}
                     </button>
 
                     {editItem && (
@@ -242,101 +237,67 @@ export default function Eligibility() {
                         onClick={() => {
                           setEditItem(null);
                           setPreviewImage(null);
-                          resetForm();
+                          toast("Edit cancelled");
                         }}
-                        className="bg-gray-400 hover:bg-gray-500 transition-colors text-white text-sm font-semibold py-2.5 px-6 rounded-full shadow-sm"
+                        className="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 text-sm font-medium rounded-md transition-all"
                       >
                         Cancel
                       </button>
                     )}
                   </div>
-
-                  {/* Display Data */}
-                  <div className="mt-6">
-                    <h4 className="text-lg font-semibold mb-4">
-                      Current Eligibility Data ({data.length})
-                    </h4>
-                    <div className="grid grid-cols-2 gap-5">
-                      {data.map((val) => (
-                        <div
-                          key={val.id}
-                          className="bg-gray-50 group relative overflow-hidden 
-                            w-full rounded-lg shadow-sm hover:shadow-md transition-shadow p-6 border border-gray-200"
-                        >
-                          <div className="space-y-3">
-                            <div className="flex justify-between items-start">
-                              <div className="flex items-start gap-4">
-                                {val.topimageid && (
-                                  <img
-                                    src={
-                                      typeof val.topimageid === "object"
-                                        ? val.topimageid.url
-                                        : val.topimageid
-                                    }
-                                    alt={val.title}
-                                    className="h-16 w-16 object-cover rounded-lg shadow-sm flex-shrink-0"
-                                  />
-                                )}
-                                <div className="min-w-0 flex-1">
-                                  <div className="text-lg font-bold text-gray-800 truncate">
-                                    {val.title}
-                                  </div>
-                                  <div className="text-sm text-gray-600 mt-2 line-clamp-3">
-                                    {val.description}
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Action Buttons */}
-                          <div className="flex gap-2 absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-all duration-300">
-                            <button
-                              onClick={() => handleDelete(val.id)}
-                              disabled={deleting}
-                              className="h-8 w-8 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded-md shadow-sm border border-gray-300 hover:bg-red-50 disabled:opacity-50 transition-colors"
-                              title="Delete"
-                            >
-                              <MdDelete size={16} />
-                            </button>
-
-                            <button
-                              onClick={() => {
-                                setEditItem(val);
-                                if (val.topimageid) {
-                                  setPreviewImage(
-                                    typeof val.topimageid === "object"
-                                      ? val.topimageid.url
-                                      : val.topimageid
-                                  );
-                                }
-                              }}
-                              className="h-8 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium text-sm rounded-md shadow-sm border border-gray-300 hover:bg-blue-50 transition-colors"
-                              title="Edit"
-                            >
-                              Edit
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    {data.length === 0 && (
-                      <div className="text-center py-12 border-2 border-dashed border-gray-300 rounded-lg bg-gray-50">
-                        <BsImages className="text-4xl text-gray-400 mx-auto mb-3" />
-                        <h3 className="text-lg font-semibold text-gray-600 mb-2">
-                          No Eligibility Data
-                        </h3>
-                        <p className="text-gray-500 max-w-md mx-auto">
-                          Create your first eligibility section by filling the
-                          form above.
-                        </p>
-                      </div>
-                    )}
-                  </div>
                 </Form>
               )}
             </Formik>
+
+            {/* ✅ Data Display Section */}
+            <div className="mt-8 flex flex-col gap-4">
+              {data && data.length > 0 ? (
+                data.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between bg-gray-50 p-4 rounded-md border border-gray-200"
+                  >
+                    <div className="flex items-center gap-4">
+                      <img
+                        src={
+                          typeof item.topimageid === "object"
+                            ? item.topimageid.url
+                            : item.topimageid
+                        }
+                        alt="top"
+                        className="w-16 h-16 object-cover rounded-md"
+                      />
+                      <div>
+                        <h4 className="font-medium text-gray-800">
+                          {item.title}
+                        </h4>
+                        <p className="text-sm text-gray-500 line-clamp-2">
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setEditItem(item)}
+                        className="px-3 py-1 text-sm bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-md"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleDelete(item.id)}
+                        disabled={deleting}
+                        className="p-2 text-red-600 hover:bg-red-100 rounded-full"
+                      >
+                        <MdDelete size={18} />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-gray-500 text-sm">No records found.</p>
+              )}
+            </div>
           </div>
         </div>
       </div>

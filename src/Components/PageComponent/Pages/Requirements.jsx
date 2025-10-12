@@ -3,10 +3,7 @@ import { Field, Form, Formik, ErrorMessage, FieldArray } from "formik";
 import * as Yup from "yup";
 import toast from "react-hot-toast";
 import useGetData from "../../../lib/GetDatas";
-import usePostData from "../../../lib/PostData";
 import usePatchData from "../../../lib/PatchData";
-import useDeleteData from "../../../lib/DeleteData";
-import { MdDelete } from "react-icons/md";
 
 const schema = Yup.object().shape({
   toptext: Yup.string().required("Top text is required"),
@@ -19,46 +16,29 @@ const schema = Yup.object().shape({
 
 export default function Requirements() {
   const { data, loading, error, refetch } = useGetData("eligibilityherotext");
-  const { post, load: postLoading } = usePostData();
   const { patchData, load: patchLoading } = usePatchData();
-  const { deleteData, loading: deleting } = useDeleteData();
 
-  const [editItem, setEditItem] = useState(null);
+  const [showUpdateForm, setShowUpdateForm] = useState(false);
 
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error.message}</p>;
 
-  const handleDelete = async (id) => {
-    try {
-      await deleteData(`eligibilityherotext/${id}`);
-      toast.success("Deleted successfully!");
-      setTimeout(() => refetch(), 200);
-    } catch (err) {
-      toast.error("Delete failed!");
-    }
-  };
+  const requirementsItem = data && data.length > 0 ? data[0] : null;
 
-  const handleUpdate = async (values, { resetForm }) => {
+  const handleUpdate = async (values) => {
     try {
-      await patchData(`eligibilityherotext/${editItem.id}`, values);
-      toast.success("Updated successfully!");
-      setEditItem(null);
-      resetForm();
-      setTimeout(() => refetch(), 200);
+      if (!requirementsItem) {
+        toast.error("No requirements data found to update!");
+        return;
+      }
+
+      await patchData(`eligibilityherotext/${requirementsItem.id}`, values);
+      toast.success("Requirements updated successfully!");
+      setShowUpdateForm(false);
+      refetch();
     } catch (err) {
       toast.error("Update failed!");
       console.error("Update error:", err);
-    }
-  };
-
-  const handleCreate = async (values, { resetForm }) => {
-    try {
-      await post("eligibilityherotext", values, resetForm);
-      toast.success("Created successfully!");
-      setTimeout(() => refetch(), 200);
-    } catch (err) {
-      toast.error("Create failed!");
-      console.error("Create error:", err);
     }
   };
 
@@ -93,189 +73,198 @@ export default function Requirements() {
             Requirements Section
           </h3>
           <p className="text-sm text-gray-600">
-            Manage section with top text, description, options, and message.
+            Update the requirements section with top text, description, options,
+            and message.
           </p>
         </div>
 
         <div className="w-[75%]">
           <div className="w-full bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
-            <Formik
-              enableReinitialize
-              initialValues={{
-                toptext: editItem ? editItem.toptext : "",
-                description: editItem ? editItem.description : "",
-                options: editItem?.options?.length ? editItem.options : [""],
-                message: editItem ? editItem.message : "",
-              }}
-              validationSchema={schema}
-              onSubmit={editItem ? handleUpdate : handleCreate}
-            >
-              {({ values, handleSubmit, resetForm }) => (
-                <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
-                  {formFields.map((field, i) => (
-                    <div key={i} className="flex flex-col gap-1">
-                      <label className="text-sm capitalize font-medium text-gray-700">
-                        {field.label} *
-                      </label>
-                      {field.type === "textarea" ? (
-                        <Field
-                          as="textarea"
-                          name={field.name}
-                          placeholder={field.placeholder}
-                          rows={field.rows}
-                          className="border border-gray-300 px-4 py-2 rounded-md outline-0 resize-vertical"
-                        />
-                      ) : (
-                        <Field
-                          name={field.name}
-                          type={field.type}
-                          placeholder={field.placeholder}
-                          className="border border-gray-300 px-4 py-2 rounded-md outline-0"
-                        />
-                      )}
-                      <ErrorMessage
-                        name={field.name}
-                        component="div"
-                        className="text-red-500 text-sm"
-                      />
-                    </div>
-                  ))}
-
-                  {/* Options Field */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Options *
-                    </label>
-                    <FieldArray name="options">
-                      {({ push, remove }) => (
-                        <div className="flex flex-col gap-3">
-                          {values.options.map((option, index) => (
-                            <div
-                              key={index}
-                              className="flex gap-2 items-center"
-                            >
-                              <Field
-                                name={`options[${index}]`}
-                                type="text"
-                                placeholder={`Option ${index + 1}`}
-                                className="border border-gray-300 px-4 py-2 rounded-md outline-0 flex-1"
-                              />
-                              {values.options.length > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => remove(index)}
-                                  className="h-8 w-8 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded-md shadow-sm border border-gray-300 hover:bg-gray-50"
-                                >
-                                  <MdDelete size={16} />
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                          <button
-                            type="button"
-                            onClick={() => push("")}
-                            className="w-32 text-blue-600 font-semibold text-sm py-2 border border-blue-600 rounded-md hover:bg-blue-50 transition"
-                          >
-                            + Add Option
-                          </button>
-                          <ErrorMessage
-                            name="options"
-                            component="div"
-                            className="text-red-500 text-sm"
+            {!requirementsItem ? (
+              <div className="text-center py-8">
+                <p className="text-gray-500">No requirements data found.</p>
+                <p className="text-sm text-gray-400 mt-2">
+                  Contact admin to create initial requirements entry.
+                </p>
+              </div>
+            ) : showUpdateForm ? (
+              <Formik
+                enableReinitialize
+                initialValues={{
+                  toptext: requirementsItem?.toptext || "",
+                  description: requirementsItem?.description || "",
+                  options: requirementsItem?.options?.length
+                    ? requirementsItem.options
+                    : [""],
+                  message: requirementsItem?.message || "",
+                }}
+                validationSchema={schema}
+                onSubmit={handleUpdate}
+              >
+                {({ values, handleSubmit }) => (
+                  <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
+                    {formFields.map((field, i) => (
+                      <div key={i} className="flex flex-col gap-1">
+                        <label className="text-sm capitalize font-medium text-gray-700">
+                          {field.label} *
+                        </label>
+                        {field.type === "textarea" ? (
+                          <Field
+                            as="textarea"
+                            name={field.name}
+                            placeholder={field.placeholder}
+                            rows={field.rows}
+                            className="border border-gray-300 px-4 py-2 rounded-md outline-0 resize-vertical"
                           />
-                        </div>
-                      )}
-                    </FieldArray>
-                  </div>
+                        ) : (
+                          <Field
+                            name={field.name}
+                            type={field.type}
+                            placeholder={field.placeholder}
+                            className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                          />
+                        )}
+                        <ErrorMessage
+                          name={field.name}
+                          component="div"
+                          className="text-red-500 text-sm"
+                        />
+                      </div>
+                    ))}
 
-                  <div className="flex gap-3">
-                    <button
-                      type="submit"
-                      disabled={postLoading || patchLoading}
-                      className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
-                    >
-                      {editItem
-                        ? patchLoading
-                          ? "Updating..."
-                          : "Update"
-                        : postLoading
-                        ? "Creating..."
-                        : "Create"}
-                    </button>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">
+                        Options *
+                      </label>
+                      <FieldArray name="options">
+                        {({ push, remove }) => (
+                          <div className="flex flex-col gap-3">
+                            {values.options.map((option, index) => (
+                              <div
+                                key={index}
+                                className="flex gap-2 items-center"
+                              >
+                                <Field
+                                  name={`options[${index}]`}
+                                  type="text"
+                                  placeholder={`Option ${index + 1}`}
+                                  className="border border-gray-300 px-4 py-2 rounded-md outline-0 flex-1"
+                                />
+                                {values.options.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => remove(index)}
+                                    className="h-8 w-8 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded-md shadow-sm border border-gray-300 hover:bg-gray-50"
+                                  >
+                                    <svg
+                                      className="w-4 h-4"
+                                      fill="currentColor"
+                                      viewBox="0 0 20 20"
+                                    >
+                                      <path
+                                        fillRule="evenodd"
+                                        d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"
+                                        clipRule="evenodd"
+                                      />
+                                    </svg>
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => push("")}
+                              className="w-32 text-blue-600 font-semibold text-sm py-2 border border-blue-600 rounded-md hover:bg-blue-50 transition"
+                            >
+                              + Add Option
+                            </button>
+                            <ErrorMessage
+                              name="options"
+                              component="div"
+                              className="text-red-500 text-sm"
+                            />
+                          </div>
+                        )}
+                      </FieldArray>
+                    </div>
 
-                    {editItem && (
+                    <div className="flex gap-3">
+                      <button
+                        type="submit"
+                        disabled={patchLoading}
+                        className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
+                      >
+                        {patchLoading ? "Updating..." : "Update Requirements"}
+                      </button>
+
                       <button
                         type="button"
-                        onClick={() => {
-                          setEditItem(null);
-                          resetForm();
-                        }}
+                        onClick={() => setShowUpdateForm(false)}
                         className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
                       >
                         Cancel
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  </Form>
+                )}
+              </Formik>
+            ) : (
+              <div className="space-y-6">
+                <div className="bg-gray-50 rounded-lg p-6 border border-gray-200">
+                  <div className="space-y-4">
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">
+                        Top Text
+                      </label>
+                      <p className="text-lg font-bold text-gray-800 mt-1">
+                        {requirementsItem.toptext}
+                      </p>
+                    </div>
 
-                  <div className="mt-6">
-                    <h4 className="text-lg font-semibold mb-4">
-                      Current Requirements
-                    </h4>
-                    <div className="grid grid-cols-2 gap-5">
-                      {data.map((val) => (
-                        <div
-                          key={val.id}
-                          className="bg-gray-100 group relative overflow-clip 
-                            w-full rounded-lg shadow-md p-6 border border-gray-200"
-                        >
-                          <div className="space-y-3">
-                            <div className="flex justify-between items-start">
-                              <div>
-                                <div className="text-lg font-bold text-gray-800">
-                                  {val.toptext}
-                                </div>
-                                <div className="text-sm text-red-600 font-medium mt-1">
-                                  {val.description}
-                                </div>
-                                <div className="text-sm text-gray-700 mt-2">
-                                  {val.message}
-                                </div>
-                                {val.options && val.options.length > 0 && (
-                                  <div className="mt-2">
-                                    <ul className="list-disc list-inside text-sm text-gray-600 mt-1 space-y-1">
-                                      {val.options.map((option, idx) => (
-                                        <li key={idx}>{option}</li>
-                                      ))}
-                                    </ul>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">
+                        Description
+                      </label>
+                      <p className="text-red-600 font-medium mt-1">
+                        {requirementsItem.description}
+                      </p>
+                    </div>
 
-                          <div className="flex gap-3 absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                            <button
-                              onClick={() => handleDelete(val.id)}
-                              disabled={deleting}
-                              className="h-8 w-8 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded-md shadow-sm border border-gray-300 hover:bg-gray-50 disabled:opacity-50"
-                            >
-                              <MdDelete />
-                            </button>
-
-                            <button
-                              onClick={() => setEditItem(val)}
-                              className="h-8 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium text-sm rounded-md shadow-sm border border-gray-300 hover:bg-gray-50"
-                            >
-                              Edit
-                            </button>
-                          </div>
+                    {requirementsItem.options &&
+                      requirementsItem.options.length > 0 && (
+                        <div>
+                          <label className="text-sm font-medium text-gray-500">
+                            Options
+                          </label>
+                          <ul className="list-disc list-inside text-gray-700 mt-2 space-y-1 ml-4">
+                            {requirementsItem.options.map((option, idx) => (
+                              <li key={idx} className="text-gray-700">
+                                {option}
+                              </li>
+                            ))}
+                          </ul>
                         </div>
-                      ))}
+                      )}
+
+                    <div>
+                      <label className="text-sm font-medium text-gray-500">
+                        Message
+                      </label>
+                      <p className="text-gray-700 mt-1 whitespace-pre-line">
+                        {requirementsItem.message}
+                      </p>
                     </div>
                   </div>
-                </Form>
-              )}
-            </Formik>
+                </div>
+
+                <button
+                  onClick={() => setShowUpdateForm(true)}
+                  className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                >
+                  Update Requirements
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -1,46 +1,58 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Field, Form, Formik, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import toast from "react-hot-toast";
-import { MdDelete } from "react-icons/md";
+import JoditEditor from "jodit-react";
 import useGetData from "../../../lib/GetDatas";
+import usePatchData from "../../../lib/PatchData";
 
-const schema = Yup.object().shape({
-  title: Yup.string().required("Title is required"),
-  subtitle: Yup.string().required("Subtitle is required"),
-  description: Yup.string().required("Description is required"),
+const validationSchema = Yup.object({
+  title: Yup.string()
+    .required("Title is required")
+    .min(2, "Title must be at least 2 characters")
+    .max(100, "Title must not exceed 100 characters"),
+  subtitle: Yup.string()
+    .required("Subtitle is required")
+    .min(2, "Subtitle must be at least 2 characters")
+    .max(200, "Subtitle must not exceed 200 characters"),
+  description: Yup.string()
+    .required("Description is required")
+    .min(10, "Description must be at least 10 characters"),
 });
 
 export default function MileStone() {
-  const { data, loading, error } = useGetData("aboutusmilestone");
+  const editor = useRef(null);
+  const { data, loading, error, refetch } = useGetData("aboutusmilestone");
+  const { patchData, load: patchLoading } = usePatchData();
+
   const [editItem, setEditItem] = useState(null);
 
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error.message}</p>;
 
-  const handleDelete = async (id) => {
+  const handleUpdate = async (values) => {
     try {
-      toast.error("Delete functionality requires DELETE hook");
-    } catch (err) {
-      toast.error("Delete failed!");
-    }
-  };
+      if (!editItem) {
+        toast.error("No item selected for editing!");
+        return;
+      }
 
-  const handleSubmit = (values, { resetForm }) => {
-    if (editItem) {
-      toast.success("Update functionality requires PATCH hook");
+      await patchData(`aboutusmilestone/${editItem.id}`, values);
+      toast.success("Updated successfully!");
       setEditItem(null);
-    } else {
-      toast.success("Create functionality requires POST hook");
+      refetch();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Update failed!");
+      console.error("Update error:", err);
     }
-    resetForm();
   };
 
   const formFields = [
     { name: "title", label: "Title", type: "text" },
     { name: "subtitle", label: "Subtitle", type: "text" },
-    { name: "description", label: "Description", type: "text" },
   ];
+
+  const milestoneItem = data && data.length > 0 ? data[0] : null;
 
   return (
     <div className="w-full py-10">
@@ -48,108 +60,94 @@ export default function MileStone() {
         <div className="w-[25%]">
           <h3 className="text-base font-semibold underline mb-2">Milestone</h3>
           <p className="text-sm text-gray-600">
-            Manage Milestone content including title, subtitle, and description.
+            Update the title, subtitle, and description for the milestone
+            section.
           </p>
         </div>
 
         <div className="w-[75%]">
           <div className="w-full bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
-            <Formik
-              enableReinitialize
-              initialValues={{
-                title: editItem ? editItem.title : "",
-                subtitle: editItem ? editItem.subtitle : "",
-                description: editItem ? editItem.description : "",
-              }}
-              validationSchema={schema}
-              onSubmit={handleSubmit}
-            >
-              {({ handleSubmit }) => (
-                <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
-                  {formFields.map((field, i) => (
-                    <div key={i} className="flex flex-col gap-1">
-                      <label className="text-sm capitalize font-medium text-gray-700">
-                        {field.label} *
+            {!milestoneItem && !editItem ? (
+              <div className="text-center py-8">
+                <p className="text-gray-500">No milestone found.</p>
+              </div>
+            ) : (
+              <Formik
+                enableReinitialize
+                initialValues={{
+                  title: editItem?.title || milestoneItem?.title || "",
+                  subtitle: editItem?.subtitle || milestoneItem?.subtitle || "",
+                  description:
+                    editItem?.description || milestoneItem?.description || "",
+                }}
+                validationSchema={validationSchema}
+                onSubmit={handleUpdate}
+              >
+                {({ handleSubmit, setFieldValue, values, resetForm }) => (
+                  <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
+                    {formFields.map((field, i) => (
+                      <div key={i} className="flex flex-col gap-1">
+                        <label className="text-sm font-medium text-gray-700">
+                          {field.label} *
+                        </label>
+                        <Field
+                          name={field.name}
+                          type={field.type}
+                          placeholder={`Enter ${field.label.toLowerCase()}`}
+                          className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                        />
+                        <ErrorMessage
+                          name={field.name}
+                          component="div"
+                          className="text-red-500 text-sm"
+                        />
+                      </div>
+                    ))}
+
+                    <div className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">
+                        Description *
                       </label>
-                      <Field
-                        name={field.name}
-                        type={field.type}
-                        placeholder={`Enter ${field.label.toLowerCase()}`}
-                        className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                      <JoditEditor
+                        ref={editor}
+                        value={values.description}
+                        onBlur={(newContent) =>
+                          setFieldValue("description", newContent)
+                        }
                       />
                       <ErrorMessage
-                        name={field.name}
+                        name="description"
                         component="div"
                         className="text-red-500 text-sm"
                       />
                     </div>
-                  ))}
 
-                  <div className="flex gap-3">
-                    <button
-                      type="submit"
-                      className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full"
-                    >
-                      {editItem ? "Update" : "Submit"}
-                    </button>
-
-                    {editItem && (
+                    <div className="flex gap-3">
                       <button
-                        type="button"
-                        onClick={() => setEditItem(null)}
-                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                        type="submit"
+                        disabled={patchLoading}
+                        className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                       >
-                        Cancel
+                        {patchLoading ? "Updating..." : "Update Milestone"}
                       </button>
-                    )}
-                  </div>
 
-                  <div className="mt-6">
-                    <div className="space-y-4">
-                      {data.map((val, i) => (
-                        <div
-                          key={val.id || i}
-                          className="bg-gray-100 group relative overflow-clip 
-                            w-full rounded-md font-semibold shadow-md p-6"
+                      {editItem && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditItem(null);
+                            resetForm();
+                          }}
+                          className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
                         >
-                          <div className="space-y-2">
-                            <div className="flex justify-between items-start">
-                              <div>
-                                <div className="text-lg font-bold text-gray-800">
-                                  {val.title}
-                                </div>
-                                <div className="text-sm text-red-600 font-medium mt-1">
-                                  {val.subtitle}
-                                </div>
-                                <div className="text-sm text-gray-700 mt-2">
-                                  {val.description}
-                                </div>
-                              </div>
-                              <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                <button
-                                  type="button"
-                                  onClick={() => handleDelete(val.id)}
-                                  className="h-8 w-8 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded"
-                                >
-                                  <MdDelete />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditItem(val)}
-                                  className="h-8 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium rounded text-sm"
-                                >
-                                  Edit
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
+                          Cancel
+                        </button>
+                      )}
                     </div>
-                  </div>
-                </Form>
-              )}
-            </Formik>
+                  </Form>
+                )}
+              </Formik>
+            )}
           </div>
         </div>
       </div>

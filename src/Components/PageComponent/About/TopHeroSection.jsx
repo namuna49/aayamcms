@@ -27,7 +27,6 @@ export default function TopHeroSection() {
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error.message}</p>;
 
-  // Handle different data structures
   const getHeroData = () => {
     if (!data) return [];
     if (Array.isArray(data)) return data;

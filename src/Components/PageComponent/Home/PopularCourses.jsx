@@ -121,6 +121,16 @@ export default function PopularCourses() {
     }
   };
 
+  // Function to strip HTML tags and limit to one line
+  const stripHtmlAndLimit = (html, maxLength = 80) => {
+    if (!html) return "";
+    const tempDiv = document.createElement("div");
+    tempDiv.innerHTML = html;
+    const text = tempDiv.textContent || tempDiv.innerText || "";
+    if (text.length <= maxLength) return text;
+    return text.substring(0, maxLength) + "...";
+  };
+
   const formFields = [
     { name: "course", label: "Course", type: "text" },
     { name: "coursetype", label: "Course Type", type: "text" },
@@ -260,51 +270,47 @@ export default function PopularCourses() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 gap-5 mt-6">
+                  <div className="grid grid-cols-1 gap-4 mt-6">
                     {data.map((item) => (
                       <div
                         key={item.id}
                         className="border border-gray-200 group relative overflow-clip 
-                          w-full rounded-lg font-semibold shadow-md p-6"
+                          w-full rounded-lg font-semibold shadow-md p-4"
                       >
-                        <div className="flex gap-6">
-                          <div className="w-1/3">
+                        <div className="flex gap-4 items-center">
+                          <div className="w-1/6">
                             <img
                               src={item.courseimageid?.imageurl}
                               alt={item.course}
-                              className="w-full h-40 object-cover rounded-md"
+                              className="w-full h-16 object-cover rounded-md"
                             />
                           </div>
-                          <div className="w-2/3 flex flex-col gap-3">
-                            <h3 className="text-lg font-bold text-gray-800">
-                              {item.course}
-                            </h3>
-                            <p className="text-sm text-gray-600">
-                              {item.coursetype}
+                          <div className="w-5/6 flex flex-col gap-1">
+                            <div className="flex items-center gap-3">
+                              <h3 className="text-base font-bold text-gray-800">
+                                {item.course}
+                              </h3>
+                              <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                                {item.coursetype}
+                              </span>
+                            </div>
+                            <p className="text-sm text-gray-700 truncate">
+                              {stripHtmlAndLimit(item.coursedescription, 60)}
                             </p>
-                            <p className="text-sm font-medium text-gray-700">
-                              {item.coursetitle}
-                            </p>
-                            <div
-                              className="text-sm text-gray-700 prose prose-sm max-w-none"
-                              dangerouslySetInnerHTML={{
-                                __html: item.coursedescription,
-                              }}
-                            />
                           </div>
                         </div>
 
-                        <div className="flex gap-5 absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                        <div className="flex gap-3 absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                           <button
                             onClick={() => handleDelete(item.id)}
-                            className="h-10 w-10 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded shadow-md border"
+                            className="h-8 w-8 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded shadow-md border text-sm"
                           >
                             <MdDelete />
                           </button>
 
                           <button
                             onClick={() => setEditItem(item)}
-                            className="h-10 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium rounded shadow-md border"
+                            className="h-8 w-14 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium rounded shadow-md border text-xs"
                           >
                             Edit
                           </button>

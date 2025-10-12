@@ -3,10 +3,7 @@ import { Field, Form, Formik, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import toast from "react-hot-toast";
 import useGetData from "../../../lib/GetDatas";
-import usePostData from "../../../lib/PostData";
 import usePatchData from "../../../lib/PatchData";
-import useDeleteData from "../../../lib/DeleteData";
-import { MdDelete } from "react-icons/md";
 import { BsImages } from "react-icons/bs";
 
 const schema = Yup.object().shape({
@@ -25,27 +22,31 @@ export default function ContactDepartment() {
   const { data, loading, error, refetch } = useGetData(
     "eligibilitycontactinfo"
   );
-  const { post, load: postLoading } = usePostData();
   const { patchData, load: patchLoading } = usePatchData();
-  const { deleteData, loading: deleting } = useDeleteData();
 
-  const [editItem, setEditItem] = useState(null);
+  const [showUpdateForm, setShowUpdateForm] = useState(false);
+  const [previewImage, setPreviewImage] = useState(null);
 
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error.message}</p>;
 
-  const handleDelete = async (id) => {
-    try {
-      await deleteData(`eligibilitycontactinfo/${id}`);
-      toast.success("Deleted successfully!");
-      setTimeout(() => refetch(), 200);
-    } catch (err) {
-      toast.error("Delete failed!");
+  const contactItem = data && data.length > 0 ? data[0] : null;
+
+  const getImageUrl = (item) => {
+    if (!item || !item.imageid) return null;
+    if (typeof item.imageid === "object" && item.imageid.url) {
+      return item.imageid.url;
     }
+    return item.imageid;
   };
 
-  const handleUpdate = async (values, { resetForm }) => {
+  const handleUpdate = async (values) => {
     try {
+      if (!contactItem) {
+        toast.error("No contact department found to update!");
+        return;
+      }
+
       const formData = new FormData();
       formData.append("title", values.title);
       formData.append("name", values.name);
@@ -57,44 +58,15 @@ export default function ContactDepartment() {
         formData.append("imageid", values.imageid);
       }
 
-      await patchData(`eligibilitycontactinfo/${editItem.id}`, formData);
-      toast.success("Updated successfully!");
-      setEditItem(null);
-      resetForm();
-      setTimeout(() => refetch(), 200);
+      await patchData(`eligibilitycontactinfo/${contactItem.id}`, formData);
+      toast.success("Contact department updated successfully!");
+      setShowUpdateForm(false);
+      setPreviewImage(null);
+      refetch();
     } catch (err) {
       toast.error("Update failed!");
       console.error("Update error:", err);
     }
-  };
-
-  const handleCreate = async (values, { resetForm }) => {
-    try {
-      const formData = new FormData();
-      formData.append("title", values.title);
-      formData.append("name", values.name);
-      formData.append("position", values.position);
-      formData.append("contactnumber", values.contactnumber);
-      formData.append("email", values.email);
-      formData.append("dateandtime", values.dateandtime);
-      formData.append("imageid", values.imageid);
-
-      await post("eligibilitycontactinfo", formData, resetForm);
-      toast.success("Created successfully!");
-      setTimeout(() => refetch(), 200);
-    } catch (err) {
-      toast.error("Create failed!");
-      console.error("Create error:", err);
-    }
-  };
-
-  // Safe image URL getter
-  const getImageUrl = (item) => {
-    if (!item || !item.imageid) return null;
-    if (typeof item.imageid === "object" && item.imageid.url) {
-      return item.imageid.url;
-    }
-    return item.imageid;
   };
 
   return (
@@ -105,262 +77,296 @@ export default function ContactDepartment() {
             Contact Department
           </h3>
           <p className="text-sm text-gray-600">
-            Manage department contact information with image, title, and contact
+            Update department contact information with image, title, and contact
             details.
           </p>
         </div>
 
         <div className="w-[75%]">
           <div className="w-full bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
-            <Formik
-              enableReinitialize
-              initialValues={{
-                imageid: editItem ? editItem.imageid : "",
-                imageUrl: editItem ? getImageUrl(editItem) : "",
-                title: editItem ? editItem.title : "",
-                name: editItem ? editItem.name : "",
-                position: editItem ? editItem.position : "",
-                contactnumber: editItem ? editItem.contactnumber : "",
-                email: editItem ? editItem.email : "",
-                dateandtime: editItem ? editItem.dateandtime : "",
-              }}
-              validationSchema={schema}
-              onSubmit={editItem ? handleUpdate : handleCreate}
-            >
-              {({ values, setFieldValue, handleSubmit, resetForm }) => (
-                <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
-                  {/* Image Upload */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Department Image *
-                    </label>
-                    <label
-                      htmlFor="imageid"
-                      className="cursor-pointer border border-dashed h-48 flex items-center justify-center rounded-md overflow-hidden"
-                    >
-                      {values.imageUrl ? (
-                        <img
-                          src={values.imageUrl}
-                          alt="preview"
-                          className="h-full w-full object-cover"
+            {!contactItem ? (
+              <div className="text-center py-8">
+                <p className="text-gray-500">No contact department found.</p>
+                <p className="text-sm text-gray-400 mt-2">
+                  Contact admin to create initial contact department entry.
+                </p>
+              </div>
+            ) : showUpdateForm ? (
+              <Formik
+                enableReinitialize
+                initialValues={{
+                  imageid: contactItem?.imageid || "",
+                  title: contactItem?.title || "",
+                  name: contactItem?.name || "",
+                  position: contactItem?.position || "",
+                  contactnumber: contactItem?.contactnumber || "",
+                  email: contactItem?.email || "",
+                  dateandtime: contactItem?.dateandtime || "",
+                }}
+                validationSchema={schema}
+                onSubmit={handleUpdate}
+              >
+                {({ values, setFieldValue, handleSubmit }) => (
+                  <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">
+                        Department Image *
+                      </label>
+                      <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-xl p-6 cursor-pointer hover:border-[#166a63] transition">
+                        {previewImage || getImageUrl(contactItem) ? (
+                          <img
+                            src={previewImage || getImageUrl(contactItem)}
+                            alt="preview"
+                            className="w-48 h-48 object-cover rounded-lg mb-4 shadow-md"
+                          />
+                        ) : (
+                          <BsImages className="text-gray-300 text-5xl mb-4" />
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const file = e.target.files[0];
+                            if (file) {
+                              setFieldValue("imageid", file);
+                              setPreviewImage(URL.createObjectURL(file));
+                            }
+                          }}
+                          className="hidden"
+                          id="department-image"
                         />
-                      ) : (
-                        <BsImages className="text-gray-300 text-5xl" />
-                      )}
-                    </label>
-                    <input
-                      id="imageid"
-                      name="imageid"
-                      type="file"
-                      className="hidden"
-                      accept="image/*"
-                      onChange={(e) => {
-                        const file = e.target.files[0];
-                        if (file) {
-                          setFieldValue("imageid", file);
-                          setFieldValue("imageUrl", URL.createObjectURL(file));
-                        }
-                      }}
-                    />
-                    <ErrorMessage
-                      name="imageid"
-                      component="div"
-                      className="text-red-500 text-sm"
-                    />
-                  </div>
+                        <label
+                          htmlFor="department-image"
+                          className="text-gray-500 cursor-pointer"
+                        >
+                          {previewImage || getImageUrl(contactItem)
+                            ? "Change Image"
+                            : "Upload Image"}
+                        </label>
+                      </div>
+                      <ErrorMessage
+                        name="imageid"
+                        component="div"
+                        className="text-red-500 text-sm"
+                      />
+                    </div>
 
-                  {/* Title Field */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Title *
-                    </label>
-                    <Field
-                      name="title"
-                      type="text"
-                      placeholder="Enter department title"
-                      className="border border-gray-300 px-4 py-2 rounded-md outline-0"
-                    />
-                    <ErrorMessage
-                      name="title"
-                      component="div"
-                      className="text-red-500 text-sm"
-                    />
-                  </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">
+                        Title *
+                      </label>
+                      <Field
+                        name="title"
+                        type="text"
+                        placeholder="Enter department title"
+                        className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                      />
+                      <ErrorMessage
+                        name="title"
+                        component="div"
+                        className="text-red-500 text-sm"
+                      />
+                    </div>
 
-                  {/* Name Field */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Name *
-                    </label>
-                    <Field
-                      name="name"
-                      type="text"
-                      placeholder="Enter contact person name"
-                      className="border border-gray-300 px-4 py-2 rounded-md outline-0"
-                    />
-                    <ErrorMessage
-                      name="name"
-                      component="div"
-                      className="text-red-500 text-sm"
-                    />
-                  </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">
+                        Name *
+                      </label>
+                      <Field
+                        name="name"
+                        type="text"
+                        placeholder="Enter contact person name"
+                        className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                      />
+                      <ErrorMessage
+                        name="name"
+                        component="div"
+                        className="text-red-500 text-sm"
+                      />
+                    </div>
 
-                  {/* Position Field */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Position *
-                    </label>
-                    <Field
-                      name="position"
-                      type="text"
-                      placeholder="Enter position"
-                      className="border border-gray-300 px-4 py-2 rounded-md outline-0"
-                    />
-                    <ErrorMessage
-                      name="position"
-                      component="div"
-                      className="text-red-500 text-sm"
-                    />
-                  </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">
+                        Position *
+                      </label>
+                      <Field
+                        name="position"
+                        type="text"
+                        placeholder="Enter position"
+                        className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                      />
+                      <ErrorMessage
+                        name="position"
+                        component="div"
+                        className="text-red-500 text-sm"
+                      />
+                    </div>
 
-                  {/* Contact Number Field */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Contact Number *
-                    </label>
-                    <Field
-                      name="contactnumber"
-                      type="text"
-                      placeholder="Enter contact number"
-                      className="border border-gray-300 px-4 py-2 rounded-md outline-0"
-                    />
-                    <ErrorMessage
-                      name="contactnumber"
-                      component="div"
-                      className="text-red-500 text-sm"
-                    />
-                  </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">
+                        Contact Number *
+                      </label>
+                      <Field
+                        name="contactnumber"
+                        type="text"
+                        placeholder="Enter contact number"
+                        className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                      />
+                      <ErrorMessage
+                        name="contactnumber"
+                        component="div"
+                        className="text-red-500 text-sm"
+                      />
+                    </div>
 
-                  {/* Email Field */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Email *
-                    </label>
-                    <Field
-                      name="email"
-                      type="email"
-                      placeholder="Enter email address"
-                      className="border border-gray-300 px-4 py-2 rounded-md outline-0"
-                    />
-                    <ErrorMessage
-                      name="email"
-                      component="div"
-                      className="text-red-500 text-sm"
-                    />
-                  </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">
+                        Email *
+                      </label>
+                      <Field
+                        name="email"
+                        type="email"
+                        placeholder="Enter email address"
+                        className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                      />
+                      <ErrorMessage
+                        name="email"
+                        component="div"
+                        className="text-red-500 text-sm"
+                      />
+                    </div>
 
-                  {/* Date and Time Field */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-sm font-medium text-gray-700">
-                      Date and Time *
-                    </label>
-                    <Field
-                      name="dateandtime"
-                      type="text"
-                      placeholder="Enter date and time availability"
-                      className="border border-gray-300 px-4 py-2 rounded-md outline-0"
-                    />
-                    <ErrorMessage
-                      name="dateandtime"
-                      component="div"
-                      className="text-red-500 text-sm"
-                    />
-                  </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">
+                        Date and Time *
+                      </label>
+                      <Field
+                        name="dateandtime"
+                        type="text"
+                        placeholder="Enter date and time availability"
+                        className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                      />
+                      <ErrorMessage
+                        name="dateandtime"
+                        component="div"
+                        className="text-red-500 text-sm"
+                      />
+                    </div>
 
-                  <div className="flex gap-3">
-                    <button
-                      type="submit"
-                      disabled={postLoading || patchLoading}
-                      className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
-                    >
-                      {editItem
-                        ? patchLoading
+                    <div className="flex gap-3">
+                      <button
+                        type="submit"
+                        disabled={patchLoading}
+                        className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
+                      >
+                        {patchLoading
                           ? "Updating..."
-                          : "Update"
-                        : postLoading
-                        ? "Creating..."
-                        : "Create"}
-                    </button>
+                          : "Update Contact Department"}
+                      </button>
 
-                    {editItem && (
                       <button
                         type="button"
                         onClick={() => {
-                          setEditItem(null);
-                          resetForm();
+                          setShowUpdateForm(false);
+                          setPreviewImage(null);
                         }}
                         className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
                       >
                         Cancel
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  </Form>
+                )}
+              </Formik>
+            ) : (
+              <div className="space-y-6">
+                <div className="bg-gray-50 rounded-lg p-6 border border-gray-200">
+                  <div className="flex gap-6">
+                    <div className="flex-shrink-0">
+                      {getImageUrl(contactItem) ? (
+                        <img
+                          src={getImageUrl(contactItem)}
+                          alt={contactItem.title}
+                          className="w-48 h-48 object-cover rounded-lg shadow-md"
+                        />
+                      ) : (
+                        <div className="w-48 h-48 bg-gray-200 rounded-lg flex items-center justify-center">
+                          <BsImages className="text-gray-400 text-4xl" />
+                        </div>
+                      )}
+                    </div>
 
-                  <div className="grid grid-cols-2 gap-5 mt-6">
-                    {data.map((val, i) => (
-                      <div
-                        key={val.id}
-                        className="bg-gray-100 group relative overflow-clip 
-                          w-full rounded-md font-semibold shadow-md flex flex-col p-6"
-                      >
-                        <div className="flex items-start gap-4">
-                          {getImageUrl(val) && (
-                            <img
-                              src={getImageUrl(val)}
-                              alt={val.title}
-                              className="h-16 w-16 object-cover rounded"
-                            />
-                          )}
-                          <div className="flex-1">
-                            <div className="text-lg font-bold text-gray-800">
-                              {val.title}
-                            </div>
-                            <div className="text-sm text-gray-600">
-                              <strong>{val.name}</strong> - {val.position}
-                            </div>
-                            <div className="text-sm text-gray-700 mt-1">
-                              <strong>Contact:</strong> {val.contactnumber}
-                            </div>
-                            <div className="text-sm text-gray-700">
-                              <strong>Email:</strong> {val.email}
-                            </div>
-                            <div className="text-sm text-gray-700">
-                              <strong>Available:</strong> {val.dateandtime}
-                            </div>
-                          </div>
+                    <div className="flex-1 space-y-4">
+                      <div>
+                        <label className="text-sm font-medium text-gray-500">
+                          Department Title
+                        </label>
+                        <h4 className="text-xl font-bold text-gray-800 mt-1">
+                          {contactItem.title}
+                        </h4>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="text-sm font-medium text-gray-500">
+                            Contact Person
+                          </label>
+                          <p className="text-gray-700 mt-1">
+                            {contactItem.name}
+                          </p>
                         </div>
 
-                        <div className="flex gap-5 absolute -bottom-10 group-hover:bottom-3 transition-all duration-700 ease-in-out">
-                          <div
-                            onClick={() => handleDelete(val.id)}
-                            className="h-10 w-10 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded"
-                          >
-                            <MdDelete />
-                          </div>
+                        <div>
+                          <label className="text-sm font-medium text-gray-500">
+                            Position
+                          </label>
+                          <p className="text-gray-700 mt-1">
+                            {contactItem.position}
+                          </p>
+                        </div>
 
-                          <div
-                            onClick={() => setEditItem(val)}
-                            className="h-10 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium rounded"
+                        <div>
+                          <label className="text-sm font-medium text-gray-500">
+                            Contact Number
+                          </label>
+                          <p className="text-gray-700 mt-1">
+                            {contactItem.contactnumber}
+                          </p>
+                        </div>
+
+                        <div>
+                          <label className="text-sm font-medium text-gray-500">
+                            Email
+                          </label>
+                          <a
+                            href={`mailto:${contactItem.email}`}
+                            className="text-blue-600 hover:underline mt-1 block"
                           >
-                            Edit
-                          </div>
+                            {contactItem.email}
+                          </a>
+                        </div>
+
+                        <div className="col-span-2">
+                          <label className="text-sm font-medium text-gray-500">
+                            Availability
+                          </label>
+                          <p className="text-gray-700 mt-1">
+                            {contactItem.dateandtime}
+                          </p>
                         </div>
                       </div>
-                    ))}
+                    </div>
                   </div>
-                </Form>
-              )}
-            </Formik>
+                </div>
+
+                <button
+                  onClick={() => setShowUpdateForm(true)}
+                  className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                >
+                  Update Contact Department
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

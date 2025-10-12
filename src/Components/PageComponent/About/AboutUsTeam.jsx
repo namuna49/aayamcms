@@ -1,15 +1,14 @@
 import React, { useState } from "react";
-import { Field, Form, Formik, ErrorMessage } from "formik";
+import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import toast from "react-hot-toast";
-import { MdDelete } from "react-icons/md";
 import { BsImages } from "react-icons/bs";
 import useGetData from "../../../lib/GetDatas";
 import usePostData from "../../../lib/PostData";
 import usePatchData from "../../../lib/PatchData";
 import useDeleteData from "../../../lib/DeleteData";
 
-const schema = Yup.object().shape({
+const TeamSchema = Yup.object().shape({
   name: Yup.string().required("Name is required"),
   position: Yup.string().required("Position is required"),
   description: Yup.string().required("Description is required"),
@@ -19,6 +18,15 @@ const schema = Yup.object().shape({
   imageid: Yup.mixed().required("Profile image is required"),
 });
 
+const formFields = [
+  { name: "name", label: "Name", type: "text" },
+  { name: "position", label: "Position", type: "text" },
+  { name: "description", label: "Description", type: "text" },
+  { name: "facebooklink", label: "Facebook Link", type: "url" },
+  { name: "instagramlink", label: "Instagram Link", type: "url" },
+  { name: "linkedinlink", label: "LinkedIn Link", type: "url" },
+];
+
 export default function AboutUsTeams() {
   const { data, loading, error, refetch } = useGetData("aboutusteams");
   const { post, load: postLoading } = usePostData();
@@ -26,11 +34,11 @@ export default function AboutUsTeams() {
   const { deleteData, loading: deleting } = useDeleteData();
 
   const [editItem, setEditItem] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
 
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error.message}</p>;
 
-  // Handle different data structures
   const getTeamData = () => {
     if (!data) return [];
     if (Array.isArray(data)) return data;
@@ -39,7 +47,6 @@ export default function AboutUsTeams() {
     if (typeof data === "object" && data.id) return [data];
     return [];
   };
-
   const teamData = getTeamData();
 
   const handleDelete = async (id) => {
@@ -49,78 +56,44 @@ export default function AboutUsTeams() {
       setTimeout(() => refetch(), 200);
     } catch (err) {
       toast.error("Delete failed!");
-      console.error("Delete error:", err);
     }
   };
 
-  const handleUpdate = async (values, { resetForm }) => {
+  const handleSubmit = async (values, { resetForm }) => {
     try {
       const formData = new FormData();
-      formData.append("name", values.name);
-      formData.append("position", values.position);
-      formData.append("description", values.description);
-      formData.append("facebooklink", values.facebooklink);
-      formData.append("instagramlink", values.instagramlink);
-      formData.append("linkedinlink", values.linkedinlink);
+      Object.keys(values).forEach((key) => {
+        if (key !== "imageUrl") formData.append(key, values[key]);
+      });
 
-      if (values.imageid instanceof File) {
-        formData.append("image", values.imageid);
-      } else if (values.imageid) {
-        formData.append("imageid", values.imageid);
+      if (editItem) {
+        await patchData(`aboutusteams/${editItem.id}`, formData);
+        toast.success("Team updated successfully!");
+      } else {
+        await post("aboutusteams", formData, resetForm);
+        toast.success("Team created successfully!");
       }
 
-      await patchData(`aboutusteams/${editItem.id}`, formData);
-      toast.success("Updated successfully!");
       setEditItem(null);
+      setImagePreview(null);
       resetForm();
-      setTimeout(() => refetch(), 200);
+      setTimeout(() => refetch(), 300);
     } catch (err) {
-      toast.error("Update failed!");
-      console.error("Update error:", err);
+      toast.error(editItem ? "Update failed!" : "Create failed!");
+      console.error(err);
     }
   };
-
-  const handleCreate = async (values, { resetForm }) => {
-    try {
-      const formData = new FormData();
-      formData.append("name", values.name);
-      formData.append("position", values.position);
-      formData.append("description", values.description);
-      formData.append("facebooklink", values.facebooklink);
-      formData.append("instagramlink", values.instagramlink);
-      formData.append("linkedinlink", values.linkedinlink);
-
-      if (values.imageid instanceof File) {
-        formData.append("image", values.imageid);
-      }
-
-      await post("aboutusteams", formData, resetForm);
-      toast.success("Created successfully!");
-      setTimeout(() => refetch(), 200);
-    } catch (err) {
-      toast.error("Create failed!");
-      console.error("Create error:", err);
-    }
-  };
-
-  const formFields = [
-    { name: "name", label: "Name", type: "text" },
-    { name: "position", label: "Position", type: "text" },
-    { name: "description", label: "Description", type: "text" },
-    { name: "facebooklink", label: "Facebook Link", type: "url" },
-    { name: "instagramlink", label: "Instagram Link", type: "url" },
-    { name: "linkedinlink", label: "LinkedIn Link", type: "url" },
-  ];
 
   return (
     <div className="w-full py-10">
       <div className="flex gap-10">
         <div className="w-[25%]">
           <h3 className="text-base font-semibold underline mb-2">
-            About Us Teams
+            About Us - Teams
           </h3>
           <p className="text-sm text-gray-600">
-            Manage team members with image, personal details, and social links.
+            Manage team members including their profile images, positions, and
+            social links.
           </p>
         </div>
 
@@ -138,42 +111,48 @@ export default function AboutUsTeams() {
                 instagramlink: editItem?.instagramlink || "",
                 linkedinlink: editItem?.linkedinlink || "",
               }}
-              validationSchema={schema}
-              onSubmit={editItem ? handleUpdate : handleCreate}
+              validationSchema={TeamSchema}
+              onSubmit={handleSubmit}
             >
               {({ handleSubmit, setFieldValue, values, resetForm }) => (
                 <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
+                  {/* Image Upload */}
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700">
                       Profile Image *
                     </label>
-                    <label
-                      htmlFor="team-image"
-                      className="cursor-pointer border border-dashed h-48 flex items-center justify-center rounded-md overflow-hidden"
-                    >
-                      {values.imageUrl ? (
+                    <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-xl p-6 cursor-pointer hover:border-[#166a63] transition">
+                      {imagePreview || values.imageUrl ? (
                         <img
-                          src={values.imageUrl}
+                          src={imagePreview || values.imageUrl}
                           alt="preview"
-                          className="h-full w-full object-contain"
+                          className="w-48 h-48 object-cover rounded-lg mb-4 shadow-md"
                         />
                       ) : (
-                        <BsImages className="text-gray-300 text-5xl" />
+                        <BsImages className="text-gray-300 text-5xl mb-4" />
                       )}
-                    </label>
-                    <input
-                      id="team-image"
-                      type="file"
-                      className="hidden"
-                      accept="image/*"
-                      onChange={(e) => {
-                        const file = e.target.files[0];
-                        if (file) {
-                          setFieldValue("imageid", file);
-                          setFieldValue("imageUrl", URL.createObjectURL(file));
-                        }
-                      }}
-                    />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (file) {
+                            setFieldValue("imageid", file);
+                            setImagePreview(URL.createObjectURL(file));
+                          }
+                        }}
+                        className="hidden"
+                        id="team-image"
+                      />
+                      <label
+                        htmlFor="team-image"
+                        className="text-gray-500 cursor-pointer"
+                      >
+                        {imagePreview || values.imageUrl
+                          ? "Change Image"
+                          : "Upload Image"}
+                      </label>
+                    </div>
                     <ErrorMessage
                       name="imageid"
                       component="div"
@@ -181,6 +160,7 @@ export default function AboutUsTeams() {
                     />
                   </div>
 
+                  {/* Dynamic Fields */}
                   {formFields.map((field, i) => (
                     <div key={i} className="flex flex-col gap-1">
                       <label className="text-sm font-medium text-gray-700">
@@ -200,6 +180,7 @@ export default function AboutUsTeams() {
                     </div>
                   ))}
 
+                  {/* Buttons */}
                   <div className="flex gap-3">
                     <button
                       type="submit"
@@ -209,10 +190,10 @@ export default function AboutUsTeams() {
                       {editItem
                         ? patchLoading
                           ? "Updating..."
-                          : "Update"
+                          : "Update Team Member"
                         : postLoading
                         ? "Creating..."
-                        : "Create"}
+                        : "Add Team Member"}
                     </button>
 
                     {editItem && (
@@ -220,6 +201,7 @@ export default function AboutUsTeams() {
                         type="button"
                         onClick={() => {
                           setEditItem(null);
+                          setImagePreview(null);
                           resetForm();
                         }}
                         className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
@@ -228,88 +210,113 @@ export default function AboutUsTeams() {
                       </button>
                     )}
                   </div>
-
-                  <div className="grid grid-cols-1 gap-5 mt-6">
-                    {teamData.map((item) => (
-                      <div
-                        key={item.id}
-                        className="border border-gray-200 group relative overflow-clip 
-                          w-full rounded-lg font-semibold shadow-md p-6"
-                      >
-                        <div className="flex gap-6">
-                          <div className="w-1/4">
-                            <img
-                              src={item.imageid?.imageurl}
-                              alt={item.name}
-                              className="w-full h-40 object-cover rounded-md"
-                            />
-                          </div>
-                          <div className="w-3/4 flex flex-col gap-3">
-                            <h3 className="text-lg font-bold text-gray-800">
-                              {item.name}
-                            </h3>
-                            <p className="text-sm text-red-600 font-medium">
-                              {item.position}
-                            </p>
-                            <p className="text-sm text-gray-700">
-                              {item.description}
-                            </p>
-                            <div className="flex gap-4 mt-2">
-                              {item.facebooklink && (
-                                <a
-                                  href={item.facebooklink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-blue-600 hover:underline text-sm"
-                                >
-                                  Facebook
-                                </a>
-                              )}
-                              {item.instagramlink && (
-                                <a
-                                  href={item.instagramlink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-pink-600 hover:underline text-sm"
-                                >
-                                  Instagram
-                                </a>
-                              )}
-                              {item.linkedinlink && (
-                                <a
-                                  href={item.linkedinlink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-blue-800 hover:underline text-sm"
-                                >
-                                  LinkedIn
-                                </a>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex gap-5 absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                          <button
-                            onClick={() => handleDelete(item.id)}
-                            className="h-10 w-10 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded shadow-md border"
-                          >
-                            <MdDelete />
-                          </button>
-
-                          <button
-                            onClick={() => setEditItem(item)}
-                            className="h-10 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium rounded shadow-md border"
-                          >
-                            Edit
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
                 </Form>
               )}
             </Formik>
+
+            {/* Team List */}
+            <div className="mt-8">
+              <h4 className="text-lg font-semibold mb-4">
+                Current Team Members
+              </h4>
+              {teamData.length === 0 ? (
+                <div className="text-center py-8 text-gray-500">
+                  No team members found. Add one above.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-5">
+                  {teamData.map((item) => (
+                    <div
+                      key={item.id}
+                      className="bg-gray-100 group relative overflow-clip 
+                        w-full rounded-lg shadow-md p-6 border border-gray-200"
+                    >
+                      <div className="flex gap-4">
+                        <img
+                          src={item.imageid?.imageurl}
+                          alt={item.name}
+                          className="w-20 h-20 rounded-lg object-cover"
+                        />
+                        <div className="flex-1">
+                          <div className="text-lg font-bold text-gray-800">
+                            {item.name}
+                          </div>
+                          <div className="text-sm text-red-600 font-medium mt-1">
+                            {item.position}
+                          </div>
+                          <div className="text-sm text-gray-700 mt-2 line-clamp-2">
+                            {item.description}
+                          </div>
+                          <div className="flex gap-3 mt-2 text-xs">
+                            {item.facebooklink && (
+                              <a
+                                href={item.facebooklink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-blue-600 hover:underline"
+                              >
+                                Facebook
+                              </a>
+                            )}
+                            {item.instagramlink && (
+                              <a
+                                href={item.instagramlink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-pink-600 hover:underline"
+                              >
+                                Instagram
+                              </a>
+                            )}
+                            {item.linkedinlink && (
+                              <a
+                                href={item.linkedinlink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-blue-800 hover:underline"
+                              >
+                                LinkedIn
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Action Buttons */}
+                      <div className="flex gap-3 absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                        <button
+                          onClick={() => handleDelete(item.id)}
+                          disabled={deleting}
+                          className="h-8 w-8 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded-md shadow-sm border border-gray-300 hover:bg-gray-50 disabled:opacity-50"
+                        >
+                          <svg
+                            className="w-4 h-4"
+                            fill="currentColor"
+                            viewBox="0 0 20 20"
+                          >
+                            <path
+                              fillRule="evenodd"
+                              d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"
+                              clipRule="evenodd"
+                            />
+                          </svg>
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            setEditItem(item);
+                            setImagePreview(item.imageid?.imageurl || null);
+                          }}
+                          className="h-8 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium text-sm rounded-md shadow-sm border border-gray-300 hover:bg-gray-50"
+                        >
+                          Edit
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
