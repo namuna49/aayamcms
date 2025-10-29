@@ -3,6 +3,7 @@ import { Field, Form, Formik, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import toast from "react-hot-toast";
 import useGetData from "../../../lib/GetDatas";
+import usePostData from "../../../lib/PostData";
 import usePatchData from "../../../lib/PatchData";
 
 const schema = Yup.object().shape({
@@ -12,29 +13,31 @@ const schema = Yup.object().shape({
 
 export default function AboutUsMorby() {
   const { data, loading, error, refetch } = useGetData("aboutusmorby");
+  const { postData, load: postLoading } = usePostData();
   const { patchData, load: patchLoading } = usePatchData();
 
-  const [showUpdateForm, setShowUpdateForm] = useState(false);
+  const [showForm, setShowForm] = useState(false);
 
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error.message}</p>;
 
   const morbyItem = data && data.length > 0 ? data[0] : null;
 
-  const handleUpdate = async (values) => {
+  const handleSubmit = async (values) => {
     try {
-      if (!morbyItem) {
-        toast.error("No Morby data found to update!");
-        return;
+      if (morbyItem) {
+        // Updated to match API format: /aboutusmorby/{id}
+        await patchData(`aboutusmorby/${morbyItem.id}`, values);
+        toast.success("Updated successfully!");
+      } else {
+        await postData("aboutusmorby", values);
+        toast.success("Created successfully!");
       }
-
-      await patchData(`aboutusmorby/${morbyItem.id}`, values);
-      toast.success("Updated successfully!");
-      setShowUpdateForm(false);
+      setShowForm(false);
       refetch();
     } catch (err) {
-      toast.error("Update failed!");
-      console.error("Update error:", err);
+      toast.error("Operation failed!");
+      console.error("Error:", err);
     }
   };
 
@@ -51,20 +54,24 @@ export default function AboutUsMorby() {
             About Us Morby Section
           </h3>
           <p className="text-sm text-gray-600">
-            Update the title and description for the About Us Morby section.
+            Create or update the title and description for the About Us Morby
+            section.
           </p>
         </div>
 
         <div className="w-[75%]">
           <div className="w-full bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
-            {!morbyItem ? (
+            {!morbyItem && !showForm ? (
               <div className="text-center py-8">
                 <p className="text-gray-500">No Morby section data found.</p>
-                <p className="text-sm text-gray-400 mt-2">
-                  Contact admin to create initial Morby section entry.
-                </p>
+                <button
+                  onClick={() => setShowForm(true)}
+                  className="mt-4 bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                >
+                  Create Morby Section
+                </button>
               </div>
-            ) : showUpdateForm ? (
+            ) : showForm ? (
               <Formik
                 enableReinitialize
                 initialValues={{
@@ -72,7 +79,7 @@ export default function AboutUsMorby() {
                   description: morbyItem?.description || "",
                 }}
                 validationSchema={schema}
-                onSubmit={handleUpdate}
+                onSubmit={handleSubmit}
               >
                 {({ handleSubmit }) => (
                   <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
@@ -85,16 +92,16 @@ export default function AboutUsMorby() {
                           <Field
                             as="textarea"
                             name={field.name}
-                            placeholder={`Enter ${field.label.toLowerCase()}`}
                             rows="6"
                             className="border border-gray-300 px-4 py-2 rounded-md outline-0 resize-vertical"
+                            placeholder={`Enter ${field.label.toLowerCase()}`}
                           />
                         ) : (
                           <Field
                             name={field.name}
                             type={field.type}
-                            placeholder={`Enter ${field.label.toLowerCase()}`}
                             className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                            placeholder={`Enter ${field.label.toLowerCase()}`}
                           />
                         )}
                         <ErrorMessage
@@ -108,15 +115,19 @@ export default function AboutUsMorby() {
                     <div className="flex gap-3">
                       <button
                         type="submit"
-                        disabled={patchLoading}
+                        disabled={postLoading || patchLoading}
                         className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                       >
-                        {patchLoading ? "Updating..." : "Update"}
+                        {postLoading || patchLoading
+                          ? "Saving..."
+                          : morbyItem
+                          ? "Update"
+                          : "Create"}
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => setShowUpdateForm(false)}
+                        onClick={() => setShowForm(false)}
                         className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
                       >
                         Cancel
@@ -150,7 +161,7 @@ export default function AboutUsMorby() {
                 </div>
 
                 <button
-                  onClick={() => setShowUpdateForm(true)}
+                  onClick={() => setShowForm(true)}
                   className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
                 >
                   Update Morby Section

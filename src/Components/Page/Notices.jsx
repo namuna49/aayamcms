@@ -1,12 +1,10 @@
 import React from "react";
-import NoticeTitle from "../PageComponent/Notices/NoticeTitle";
-import Noticesdes from "../PageComponent/Notices/Noticesdes";
+import NoticeTable from "../PageComponent/Notices/NoticeTable";
 
 const Notices = () => {
   return (
     <div>
-      <NoticeTitle />
-      <Noticesdes />
+      <NoticeTable />
     </div>
   );
 };

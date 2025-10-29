@@ -5,44 +5,53 @@ import toast from "react-hot-toast";
 import useGetData from "../../../lib/GetDatas";
 import usePatchData from "../../../lib/PatchData";
 
-const schema = Yup.object().shape({
-  title: Yup.string().required("Title is required"),
-  subtitle: Yup.string().required("Subtitle is required"),
-  description: Yup.string().required("Description is required"),
+const validationSchema = Yup.object({
+  title: Yup.string()
+    .required("Title is required")
+    .min(2, "Title must be at least 2 characters")
+    .max(100, "Title must not exceed 100 characters"),
+  subtitle: Yup.string()
+    .required("Subtitle is required")
+    .min(2, "Subtitle must be at least 2 characters")
+    .max(200, "Subtitle must not exceed 200 characters"),
+  description: Yup.string()
+    .required("Description is required")
+    .min(10, "Description must be at least 10 characters"),
 });
 
 export default function AboutUsCeoSays() {
   const { data, loading, error, refetch } = useGetData("aboutusceosays");
-  const { patchData, load: patchLoading } = usePatchData();
+  const { patch: patchData, load: patchLoading } = usePatchData();
 
   const [showUpdateForm, setShowUpdateForm] = useState(false);
 
   if (loading) return <p>Loading...</p>;
-  if (error) return <p>Error: {error.message}</p>;
+  if (error) return <p className="text-red-500">Error: {error.message}</p>;
 
   const ceoSaysItem = data && data.length > 0 ? data[0] : null;
 
-  const handleUpdate = async (values) => {
+  const handleUpdate = async (values, { resetForm }) => {
     try {
       if (!ceoSaysItem) {
         toast.error("No CEO says data found to update!");
         return;
       }
 
-      await patchData(`aboutusceosays/${ceoSaysItem.id}`, values);
-      toast.success("Updated successfully!");
-      setShowUpdateForm(false);
-      refetch();
+      await patchData("aboutusceosays", ceoSaysItem.id, values, () => {
+        toast.success("Updated successfully!");
+        setShowUpdateForm(false);
+        refetch();
+        resetForm();
+      });
     } catch (err) {
-      toast.error("Update failed!");
       console.error("Update error:", err);
+      toast.error("Update failed!");
     }
   };
 
   const formFields = [
     { name: "title", label: "Title", type: "text" },
     { name: "subtitle", label: "Subtitle", type: "text" },
-    { name: "description", label: "Description", type: "text" },
   ];
 
   return (
@@ -74,10 +83,10 @@ export default function AboutUsCeoSays() {
                   subtitle: ceoSaysItem?.subtitle || "",
                   description: ceoSaysItem?.description || "",
                 }}
-                validationSchema={schema}
+                validationSchema={validationSchema}
                 onSubmit={handleUpdate}
               >
-                {({ handleSubmit }) => (
+                {({ handleSubmit, resetForm }) => (
                   <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
                     {formFields.map((field, i) => (
                       <div key={i} className="flex flex-col gap-1">
@@ -88,7 +97,7 @@ export default function AboutUsCeoSays() {
                           name={field.name}
                           type={field.type}
                           placeholder={`Enter ${field.label.toLowerCase()}`}
-                          className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                          className="border border-gray-300 px-4 py-2 rounded-md outline-0 focus:border-red-500 focus:ring-1 focus:ring-red-500"
                         />
                         <ErrorMessage
                           name={field.name}
@@ -98,19 +107,40 @@ export default function AboutUsCeoSays() {
                       </div>
                     ))}
 
+                    <div className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">
+                        Description *
+                      </label>
+                      <Field
+                        as="textarea"
+                        name="description"
+                        placeholder="Enter description"
+                        rows={4}
+                        className="border border-gray-300 px-4 py-2 rounded-md outline-0 resize-vertical focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                      />
+                      <ErrorMessage
+                        name="description"
+                        component="div"
+                        className="text-red-500 text-sm"
+                      />
+                    </div>
+
                     <div className="flex gap-3">
                       <button
                         type="submit"
                         disabled={patchLoading}
                         className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                       >
-                        {patchLoading ? "Updating..." : "Update"}
+                        {patchLoading ? "Updating..." : "Save Changes"}
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => setShowUpdateForm(false)}
-                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                        onClick={() => {
+                          setShowUpdateForm(false);
+                          resetForm();
+                        }}
+                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full"
                       >
                         Cancel
                       </button>
@@ -119,45 +149,25 @@ export default function AboutUsCeoSays() {
                 )}
               </Formik>
             ) : (
-              // DISPLAY CURRENT DATA
-              <div className="space-y-6">
-                <div className="bg-gray-50 rounded-lg p-6 border border-gray-200">
-                  <div className="space-y-4">
-                    <div>
-                      <label className="text-sm font-medium text-gray-500">
-                        Title
-                      </label>
-                      <p className="text-lg font-bold text-gray-800 mt-1">
-                        {ceoSaysItem.title}
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="text-sm font-medium text-gray-500">
-                        Subtitle
-                      </label>
-                      <p className="text-red-600 font-medium mt-1">
-                        {ceoSaysItem.subtitle}
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="text-sm font-medium text-gray-500">
-                        Description
-                      </label>
-                      <p className="text-gray-700 mt-1 whitespace-pre-line">
-                        {ceoSaysItem.description}
-                      </p>
-                    </div>
-                  </div>
+              // DISPLAY CONTENT WITH BUTTON AT BOTTOM LEFT
+              <div className="bg-gray-50 rounded-lg p-6 border border-gray-200 flex flex-col gap-4">
+                <h4 className="text-lg font-semibold text-gray-800">
+                  {ceoSaysItem.title}
+                </h4>
+                <p className="text-sm text-gray-600 font-medium">
+                  {ceoSaysItem.subtitle}
+                </p>
+                <p className="text-gray-700 mt-1 line-clamp-2">
+                  {ceoSaysItem.description}
+                </p>
+                <div className="mt-4">
+                  <button
+                    onClick={() => setShowUpdateForm(true)}
+                    className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                  >
+                    Update CEO Message
+                  </button>
                 </div>
-
-                <button
-                  onClick={() => setShowUpdateForm(true)}
-                  className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
-                >
-                  Update CEO Message
-                </button>
               </div>
             )}
           </div>

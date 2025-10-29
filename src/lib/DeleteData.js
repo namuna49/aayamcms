@@ -7,29 +7,22 @@ const useDeleteData = () => {
   const [error, setError] = useState(null);
   const [response, setResponse] = useState(null);
 
-  const deleteData = (url) => {
+  const deleteData = async (url) => {
     setLoading(true);
     setError(null);
     setResponse(null);
 
     try {
-      axios
-        .delete(`http://localhost:5000/${url}`)
-        // .delete(`https://sitebackend.aayamglobal.com/${url}`)
-        .then((res) => {
-          setResponse(res.data);
-          toast.error('data has been deleted')
-        })
-        .catch((err) => {
-          console.error("DELETE error:", err);
-          setError(err);
-        })
-        .finally(() => {
-          setLoading(false);
-        });
+      const res = await axios.delete(`https://sitebackend.aayamglobal.com/${url}/`);
+      setResponse(res.data);
+      toast.success('Data has been deleted successfully!'); // Changed to success
+      return res.data;
     } catch (err) {
-      console.error("Unexpected DELETE error:", err);
+      console.error("DELETE error:", err);
       setError(err);
+      toast.error('Delete failed!');
+      throw err; // Important: re-throw the error
+    } finally {
       setLoading(false);
     }
   };

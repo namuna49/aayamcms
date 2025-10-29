@@ -6,41 +6,39 @@ const usePatchData = () => {
     const [err, setError] = useState(null);
     const [response, setResponse] = useState(null);
 
-    const patch = (url, id, payload, reset) => {
+    const patchData = async (endpoint, payload) => {
         setLoading(true);
         setError(null);
         setResponse(null);
 
         try {
-            axios
-                .patch(`http://localhost:5000/${url}/${id}/`, payload)
-                // .patch(`https://sitebackend.aayamglobal.com/${url}/${id}/`, payload)
-                .then((res) => {
-                    setResponse(res.data);
-                    setTimeout(() => {
-                        if (reset) reset();
-                    }, 200);
-                    // toast.success("Data has been updated successfully!")
-                })
-                .catch((err) => {
-                    console.error("Axios PATCH error:", err);
-                    setError(err);
-                })
-                .finally(() => {
-                    setTimeout(() => {
-                        setLoading(false);
-                    }, 200);
-                });
-        } catch (err) {
-            console.error("Unexpected PATCH error:", err);
-            setTimeout(() => {
-                setError(err);
-                setLoading(false);
-            }, 200);
+            const cleanEndpoint = endpoint.endsWith('/') ? endpoint.slice(0, -1) : endpoint;
+            
+            const isFormData = payload instanceof FormData;
+            const contentType = isFormData ? 'multipart/form-data' : 'application/json';
+
+            const res = await axios.patch(
+                `https://sitebackend.aayamglobal.com/${cleanEndpoint}`,
+                payload,
+                {
+                    headers: {
+                        'Content-Type': contentType,
+                    },
+                }
+            );
+
+            setResponse(res.data);
+            setLoading(false);
+            return res.data;
+        } catch (error) {
+            console.error("PATCH error:", error);
+            setError(error);
+            setLoading(false);
+            throw error;
         }
     };
 
-    return { patch, load, err, response };
+    return { patchData, load, err, response };
 };
 
 export default usePatchData;

@@ -7,187 +7,221 @@ import JoditEditor from "jodit-react";
 import useGetData from "../../../lib/GetDatas";
 import usePatchData from "../../../lib/PatchData";
 
-const schema = Yup.object().shape({
+const validationSchema = Yup.object({
+  title: Yup.string()
+    .required("Title is required")
+    .min(2, "Title must be at least 2 characters")
+    .max(100, "Title must not exceed 100 characters"),
+  subtitle: Yup.string()
+    .required("Subtitle is required")
+    .min(2, "Subtitle must be at least 2 characters")
+    .max(200, "Subtitle must not exceed 200 characters"),
+  description: Yup.string()
+    .required("Description is required")
+    .min(10, "Description must be at least 10 characters"),
   imageid: Yup.mixed().required("Image is required"),
-  title: Yup.string().required("Title is required"),
-  subtitle: Yup.string().required("Subtitle is required"),
-  description: Yup.string().required("Description is required"),
 });
 
 export default function TakeActionNow() {
   const editor = useRef(null);
   const { data, loading, error, refetch } = useGetData("takeactionnow");
-  const { patchData, load: patchLoading } = usePatchData();
+  const { patch: patchData, load: patchLoading } = usePatchData();
+  const [showUpdateForm, setShowUpdateForm] = useState(false);
 
   if (loading) return <p>Loading...</p>;
   if (error) return <p>Error: {error.message}</p>;
 
-  const handleUpdate = async (values) => {
+  const takeActionItem = data && data.length > 0 ? data[0] : null;
+
+  const handleUpdate = async (values, { resetForm }) => {
+    if (!takeActionItem) {
+      toast.error("No data found to update!");
+      return;
+    }
     try {
-      const takeActionItem = data && data.length > 0 ? data[0] : null;
-
-      if (!takeActionItem) {
-        toast.error("No data found to update!");
-        return;
-      }
-
-      await patchData(`takeactionnow/${takeActionItem.id}`, values);
-      toast.success("Updated successfully!");
-      refetch();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Update failed!");
-      console.error("Update error:", err);
+      await patchData("takeactionnow", takeActionItem.id, values, () => {
+        toast.success("Updated successfully!");
+        setShowUpdateForm(false);
+        refetch();
+        resetForm();
+      });
+    } catch {
+      toast.error("Update failed!");
     }
   };
 
-  const takeActionItem = data && data.length > 0 ? data[0] : null;
+  const formFields = [
+    { name: "title", label: "Title", type: "text" },
+    { name: "subtitle", label: "Subtitle", type: "text" },
+  ];
 
   return (
     <div className="w-full py-10">
-      <div className="flex gap-10">
-        <div className="w-[25%]">
+      <div className="flex gap-10 flex-col lg:flex-row">
+        {/* LEFT PANEL */}
+        <div className="w-full lg:w-[25%]">
           <h3 className="text-base font-semibold underline mb-2">
             Take Action Now
           </h3>
           <p className="text-sm text-gray-600">
-            Update the title, subtitle, image, and description for the Take
-            Action Now section.
+            Update the title, subtitle, image, and description for this section.
           </p>
         </div>
 
-        <div className="w-[75%]">
-          <div className="w-full bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
+        {/* RIGHT PANEL */}
+        <div className="w-full lg:w-[75%]">
+          <div className="bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
             {!takeActionItem ? (
-              <div className="text-center py-8">
-                <p className="text-gray-500">No data found.</p>
+              <div className="text-center py-8 text-gray-500">
+                <p>No data found.</p>
+                <p className="text-xs mt-1 text-gray-400">
+                  Contact admin to create initial entry.
+                </p>
               </div>
             ) : (
               <Formik
                 enableReinitialize
                 initialValues={{
-                  imageid:
-                    takeActionItem?.imageid?.id ||
-                    takeActionItem?.imageid ||
-                    "",
-                  imageUrl:
-                    takeActionItem?.imageid?.url ||
-                    takeActionItem?.imageUrl ||
-                    "",
+                  imageid: takeActionItem?.imageid?.id || "",
+                  imageUrl: takeActionItem?.imageid?.imageurl || "",
                   title: takeActionItem?.title || "",
                   subtitle: takeActionItem?.subtitle || "",
                   description: takeActionItem?.description || "",
                 }}
-                validationSchema={schema}
+                validationSchema={validationSchema}
                 onSubmit={handleUpdate}
               >
-                {({ handleSubmit, setFieldValue, values, resetForm }) => (
-                  <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
-                    <div className="flex flex-col gap-1">
+                {({ handleSubmit, setFieldValue, values }) => (
+                  <Form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+                    {/* IMAGE */}
+                    <div className="flex flex-col gap-1 w-full">
                       <label className="text-sm font-medium text-gray-700">
                         Image *
                       </label>
-                      <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-xl p-6 cursor-pointer hover:border-[#166a63] transition">
+                      <label
+                        htmlFor="take-action-image"
+                        className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 cursor-pointer hover:border-red-500 transition-colors bg-gray-50 min-h-[130px]"
+                      >
                         {values.imageUrl ? (
                           <img
                             src={values.imageUrl}
                             alt="preview"
-                            className="w-48 h-48 object-cover rounded-lg mb-4 shadow-md"
+                            className="w-40 h-40 object-cover rounded-lg shadow-md mx-auto"
                           />
                         ) : (
-                          <BsImages className="text-gray-300 text-5xl mb-4" />
+                          <div className="text-center">
+                            <BsImages className="text-gray-400 text-4xl mb-2 mx-auto" />
+                            <p className="text-gray-500 text-sm">
+                              Click to upload
+                            </p>
+                          </div>
                         )}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => {
-                            const file = e.target.files[0];
-                            if (file) {
-                              setFieldValue("imageid", file);
-                              setFieldValue(
-                                "imageUrl",
-                                URL.createObjectURL(file)
-                              );
-                            }
-                          }}
-                          className="hidden"
-                          id="take-action-image"
-                        />
-                        <label
-                          htmlFor="take-action-image"
-                          className="text-gray-500 cursor-pointer"
-                        >
-                          {values.imageUrl ? "Change Image" : "Upload Image"}
-                        </label>
-                      </div>
+                      </label>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        id="take-action-image"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files[0];
+                          if (file) {
+                            setFieldValue("imageid", file);
+                            setFieldValue(
+                              "imageUrl",
+                              URL.createObjectURL(file)
+                            );
+                          }
+                        }}
+                      />
                       <ErrorMessage
                         name="imageid"
                         component="div"
-                        className="text-red-500 text-sm"
+                        className="text-red-500 text-xs mt-1"
                       />
                     </div>
 
-                    <div className="flex flex-col gap-1">
-                      <label className="text-sm font-medium text-gray-700">
-                        Title *
-                      </label>
-                      <Field
-                        name="title"
-                        type="text"
-                        placeholder="Enter title"
-                        className="border border-gray-300 px-4 py-2 rounded-md outline-0"
-                      />
-                      <ErrorMessage
-                        name="title"
-                        component="div"
-                        className="text-red-500 text-sm"
-                      />
-                    </div>
+                    {/* SHOW FORM ON TOGGLE */}
+                    {showUpdateForm && (
+                      <>
+                        {/* TITLE & SUBTITLE */}
+                        {formFields.map((field) => (
+                          <div
+                            key={field.name}
+                            className="flex flex-col gap-1 w-full"
+                          >
+                            <label className="text-sm font-medium text-gray-700">
+                              {field.label} *
+                            </label>
+                            <Field
+                              name={field.name}
+                              type={field.type}
+                              placeholder={`Enter ${field.label.toLowerCase()}`}
+                              className="border border-gray-300 px-4 py-2 rounded-md outline-0 focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                            />
+                            <ErrorMessage
+                              name={field.name}
+                              component="div"
+                              className="text-red-500 text-xs mt-1"
+                            />
+                          </div>
+                        ))}
 
-                    <div className="flex flex-col gap-1">
-                      <label className="text-sm font-medium text-gray-700">
-                        Subtitle *
-                      </label>
-                      <Field
-                        name="subtitle"
-                        type="text"
-                        placeholder="Enter subtitle"
-                        className="border border-gray-300 px-4 py-2 rounded-md outline-0"
-                      />
-                      <ErrorMessage
-                        name="subtitle"
-                        component="div"
-                        className="text-red-500 text-sm"
-                      />
-                    </div>
+                        {/* DESCRIPTION */}
+                        <div className="flex flex-col gap-1 w-full">
+                          <label className="text-sm font-medium text-gray-700">
+                            Description *
+                          </label>
+                          <JoditEditor
+                            ref={editor}
+                            value={values.description}
+                            config={{
+                              height: 250, // bigger height for better editing
+                              toolbarAdaptive: false,
+                              width: "100%",
+                              minHeight: 200,
+                            }}
+                            onBlur={(content) =>
+                              setFieldValue("description", content)
+                            }
+                          />
+                          <ErrorMessage
+                            name="description"
+                            component="div"
+                            className="text-red-500 text-xs mt-1"
+                          />
+                        </div>
+                      </>
+                    )}
 
-                    <div className="flex flex-col gap-1">
-                      <label className="text-sm font-medium text-gray-700">
-                        Description *
-                      </label>
-                      <JoditEditor
-                        ref={editor}
-                        value={values.description}
-                        onBlur={(newContent) =>
-                          setFieldValue("description", newContent)
-                        }
-                      />
-                      <ErrorMessage
-                        name="description"
-                        component="div"
-                        className="text-red-500 text-sm"
-                      />
-                    </div>
-
-                    <div className="flex gap-3">
-                      <button
-                        type="submit"
-                        disabled={patchLoading}
-                        className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
-                      >
-                        {patchLoading
-                          ? "Updating..."
-                          : "Update Take Action Now"}
-                      </button>
+                    {/* ACTION BUTTONS */}
+                    <div className="flex gap-3 pt-2">
+                      {!showUpdateForm && (
+                        <button
+                          type="button"
+                          onClick={() => setShowUpdateForm(true)}
+                          className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                        >
+                          Update Take Action Now
+                        </button>
+                      )}
+                      {showUpdateForm && (
+                        <>
+                          <button
+                            type="submit"
+                            disabled={patchLoading}
+                            className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
+                          >
+                            {patchLoading ? "Updating..." : "Save Changes"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowUpdateForm(false)}
+                            className="bg-gray-400 hover:bg-gray-500 text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      )}
                     </div>
                   </Form>
                 )}

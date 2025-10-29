@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Field, Form, Formik, ErrorMessage } from "formik";
+import { Formik, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import toast from "react-hot-toast";
 import useGetData from "../../../lib/GetDatas";
@@ -8,23 +8,59 @@ import usePatchData from "../../../lib/PatchData";
 import useDeleteData from "../../../lib/DeleteData";
 import { MdDelete } from "react-icons/md";
 import { BsImages } from "react-icons/bs";
+import axios from "axios";
 
 const schema = Yup.object().shape({
-  imageid: Yup.mixed().required("Image is required"),
+  imageids: Yup.array().min(1, "At least one image is required"),
 });
 
 export default function Gettoknowimages() {
   const { data, loading, error, refetch } = useGetData("gettoknowimages");
-  const { post, load: postLoading } = usePostData();
-  const { patchData, load: patchLoading } = usePatchData();
-  const { deleteData, loading: deleting } = useDeleteData();
+  const { post: postData, load: postLoading } = usePostData();
+  const { patch: patchData, load: patchLoading } = usePatchData();
+  const { deleteData } = useDeleteData();
 
   const [editItem, setEditItem] = useState(null);
 
   if (loading) return <p>Loading...</p>;
-  if (error) return <p>Error: {error.message}</p>;
+  if (error) return <p className="text-red-500">Error: {error.message}</p>;
 
-  const handleDelete = async (id) => {
+  const handleFileUpload = async (file, setFieldValue, values) => {
+    if (!file) return;
+    const formData = new FormData();
+    formData.append("images", file);
+
+    try {
+      const res = await axios.post(
+        "https://sitebackend.aayamglobal.com/fileupload/",
+        formData
+      );
+      const uploaded = res.data.fileupload;
+      if (uploaded?.id) {
+        // Add new image to array
+        const newIds = [...values.imageids, uploaded.id];
+        setFieldValue("imageids", newIds);
+        const newUrls = [...values.imageUrls, uploaded.imageurl];
+        setFieldValue("imageUrls", newUrls);
+        toast.success("Image uploaded!");
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("Image upload failed!");
+    }
+  };
+
+  const handleDeleteImageFromEntry = (index, setFieldValue, values) => {
+    const newIds = [...values.imageids];
+    const newUrls = [...values.imageUrls];
+    newIds.splice(index, 1);
+    newUrls.splice(index, 1);
+    setFieldValue("imageids", newIds);
+    setFieldValue("imageUrls", newUrls);
+  };
+
+  const handleDeleteEntry = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this entry?")) return;
     try {
       await deleteData(`gettoknowimages/${id}`);
       toast.success("Deleted successfully!");
@@ -36,106 +72,90 @@ export default function Gettoknowimages() {
 
   const handleUpdate = async (values, { resetForm }) => {
     try {
-      const formData = new FormData();
-
-      if (values.imageid instanceof File) {
-        formData.append("image", values.imageid);
-      } else {
-        formData.append("imageid", values.imageid);
-      }
-
-      await patchData(`gettoknowimages/${editItem.id}`, formData);
+      await patchData(`gettoknowimages/${editItem.id}`, {
+        imageid: values.imageids,
+      });
       toast.success("Updated successfully!");
       setEditItem(null);
       resetForm();
       setTimeout(() => refetch(), 200);
     } catch (err) {
+      console.error(err);
       toast.error("Update failed!");
-      console.error("Update error:", err);
     }
   };
 
   const handleCreate = async (values, { resetForm }) => {
     try {
-      const formData = new FormData();
-
-      if (values.imageid instanceof File) {
-        formData.append("image", values.imageid);
-      }
-
-      await postWithFormData("gettoknowimages", formData, resetForm);
+      await postData("gettoknowimages", { imageid: values.imageids });
       toast.success("Created successfully!");
+      resetForm();
       setTimeout(() => refetch(), 200);
     } catch (err) {
+      console.error(err);
       toast.error("Create failed!");
-      console.error("Create error:", err);
-    }
-  };
-
-  // Custom function to handle FormData POST requests
-  const postWithFormData = async (url, formData, resetForm) => {
-    try {
-      const response = await fetch(
-        `https://sitebackend.aayamglobal.com/${url}`,
-        {
-          method: "POST",
-          body: formData,
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error("Network response was not ok");
-      }
-
-      const result = await response.json();
-      resetForm();
-      return result;
-    } catch (error) {
-      console.error("FormData POST error:", error);
-      throw error;
     }
   };
 
   return (
     <div className="w-full py-10">
-      <div className="flex gap-10">
-        <div className="w-[25%]">
+      <div className="flex gap-10 flex-col lg:flex-row">
+        <div className="w-full lg:w-[25%]">
           <h3 className="text-base font-semibold underline mb-2">
             Get to Know Images
           </h3>
           <p className="text-sm text-gray-600">
-            Upload and manage get to know images.
+            Upload, edit, and manage multiple get to know images per entry.
           </p>
         </div>
 
-        <div className="w-[75%]">
+        <div className="w-full lg:w-[75%]">
           <div className="w-full bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
             <Formik
               enableReinitialize
               initialValues={{
-                imageid: editItem ? editItem.imageid?.id || "" : "",
-                imageUrl: editItem ? editItem.imageid?.imageurl || "" : "",
+                imageids: editItem ? editItem.imageid?.map((i) => i.id) : [],
+                imageUrls: editItem
+                  ? editItem.imageid?.map((i) => i.imageurl)
+                  : [],
               }}
               validationSchema={schema}
               onSubmit={editItem ? handleUpdate : handleCreate}
             >
               {({ handleSubmit, setFieldValue, values, resetForm }) => (
                 <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
-                  {/* Image Upload */}
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700">
-                      Image *
+                      Images *
                     </label>
                     <label
                       htmlFor="image-upload"
                       className="cursor-pointer border border-dashed h-48 flex items-center justify-center rounded-md overflow-hidden"
                     >
-                      {values.imageUrl ? (
-                        <img
-                          src={values.imageUrl}
-                          alt="preview"
-                          className="h-full w-full object-cover"
-                        />
+                      {values.imageUrls.length > 0 ? (
+                        <div className="flex gap-2 overflow-x-auto w-full h-full p-2">
+                          {values.imageUrls.map((url, idx) => (
+                            <div key={idx} className="relative">
+                              <img
+                                src={url}
+                                alt="preview"
+                                className="h-32 w-32 object-cover rounded"
+                              />
+                              <div
+                                onClick={() =>
+                                  handleDeleteImageFromEntry(
+                                    idx,
+                                    setFieldValue,
+                                    values
+                                  )
+                                }
+                                className="absolute top-1 right-1 h-6 w-6 bg-red-600 text-white rounded-full flex items-center justify-center cursor-pointer"
+                              >
+                                <MdDelete className="text-sm" />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       ) : (
                         <div className="flex flex-col items-center justify-center text-gray-400">
                           <BsImages className="text-5xl mb-2" />
@@ -145,28 +165,22 @@ export default function Gettoknowimages() {
                     </label>
                     <input
                       id="image-upload"
-                      name="imageid"
                       type="file"
                       className="hidden"
                       accept="image/*"
-                      onChange={(e) => {
-                        const file = e.target.files[0];
-                        if (file) {
-                          setFieldValue("imageid", file);
-                          setFieldValue("imageUrl", URL.createObjectURL(file));
-                        }
-                      }}
+                      onChange={(e) =>
+                        handleFileUpload(
+                          e.target.files[0],
+                          setFieldValue,
+                          values
+                        )
+                      }
                     />
                     <ErrorMessage
-                      name="imageid"
+                      name="imageids"
                       component="div"
                       className="text-red-500 text-sm"
                     />
-                    <p className="text-xs text-gray-500 mt-1">
-                      {values.imageid instanceof File
-                        ? "New image selected for upload"
-                        : "Upload an image"}
-                    </p>
                   </div>
 
                   <div className="flex gap-3">
@@ -198,36 +212,38 @@ export default function Gettoknowimages() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-4 gap-5 mt-6">
-                    {data.map((val, i) => (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 mt-6">
+                    {data.map((val) => (
                       <div
                         key={val.id}
-                        className="bg-gray-100 group relative overflow-clip 
-                          w-full rounded-md shadow-md flex flex-col items-center justify-center p-4"
+                        className="bg-gray-100 group rounded-md shadow-md p-4 flex flex-col gap-3"
                       >
-                        <div className="w-full h-32 mb-3 flex items-center justify-center rounded overflow-hidden">
-                          {val.imageid?.imageurl ? (
-                            <img
-                              src={val.imageid.imageurl}
-                              alt="Get to know"
-                              className="w-full h-full object-cover"
-                            />
+                        <div className="flex gap-2 overflow-x-auto">
+                          {val.imageid?.length > 0 ? (
+                            val.imageid.map((img) => (
+                              <img
+                                key={img.id}
+                                src={img.imageurl}
+                                alt="Get to know"
+                                className="h-32 w-32 object-cover rounded flex-shrink-0"
+                              />
+                            ))
                           ) : (
-                            <BsImages className="text-gray-400 text-3xl" />
+                            <BsImages className="text-gray-400 text-5xl m-auto" />
                           )}
                         </div>
 
-                        <div className="flex gap-5 absolute -bottom-10 group-hover:bottom-3 transition-all duration-700 ease-in-out">
+                        <div className="flex gap-3 justify-end mt-2">
                           <div
-                            onClick={() => handleDelete(val.id)}
-                            className="h-10 w-10 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded"
+                            onClick={() => handleDeleteEntry(val.id)}
+                            className="h-10 w-10 cursor-pointer text-red-600 bg-white flex items-center justify-center rounded shadow hover:bg-red-50"
                           >
                             <MdDelete />
                           </div>
 
                           <div
                             onClick={() => setEditItem(val)}
-                            className="h-10 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium rounded"
+                            className="h-10 w-16 cursor-pointer text-blue-600 bg-white flex items-center justify-center font-medium rounded shadow hover:bg-blue-50"
                           >
                             Edit
                           </div>

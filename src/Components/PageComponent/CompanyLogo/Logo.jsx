@@ -1,121 +1,106 @@
-import React, { useState } from "react";
-import { Field, Form, Formik, ErrorMessage } from "formik";
-import * as Yup from "yup";
+import React from "react";
+import { Formik, Form, Field, ErrorMessage } from "formik";
+import * as yup from "yup";
+import { BsImages } from "react-icons/bs";
 import toast from "react-hot-toast";
+import axios from "axios";
+import usePatchData from "../../../lib/PatchData";
 import useGetData from "../../../lib/GetDatas";
 import usePostData from "../../../lib/PostData";
-import usePatchData from "../../../lib/PatchData";
 import useDeleteData from "../../../lib/DeleteData";
-import { MdDelete, MdCloudUpload, MdImage } from "react-icons/md";
 
-const schema = Yup.object().shape({
-  logo: Yup.mixed()
-    .required("Logo file is required")
-    .test("fileSize", "File too large", (value) => {
-      if (!value) return false;
-      return value.size <= 5 * 1024 * 1024;
-    })
-    .test("fileType", "Unsupported file format", (value) => {
-      if (!value) return false;
-      return [
-        "image/jpeg",
-        "image/jpg",
-        "image/png",
-        "image/svg+xml",
-        "image/webp",
-      ].includes(value.type);
-    }),
+const schema = yup.object().shape({
+  logoId: yup.string().required("Logo is required"),
 });
 
 export default function CompanyLogo() {
+  const { patch, load: patching } = usePatchData();
+  const { post, load: posting } = usePostData();
+  const { delete: deleteData, load: deleting } = useDeleteData();
   const { data, loading, error, refetch } = useGetData("companylogo");
-  const { post, load: postLoading } = usePostData();
-  const { patch, load: patchLoading } = usePatchData();
-  const { deleteData, loading: deleting } = useDeleteData();
-
-  const [editItem, setEditItem] = useState(null);
-  const [previewImage, setPreviewImage] = useState(null);
-  const [dragOver, setDragOver] = useState(false);
 
   if (loading) return <p>Loading...</p>;
-  if (error) return <p>Error...</p>;
+  if (error) return <p className="text-red-500">Error: {error.message}</p>;
 
-  const logoData = Array.isArray(data) ? data : [];
+  const logoData = data && data.length > 0 ? data[0] : null;
+  const currentLogo = logoData?.logo;
 
-  const handleDelete = async (id) => {
-    try {
-      await deleteData(`companylogo/${id}`);
-      toast.success("Company logo deleted successfully!");
-      setTimeout(() => refetch(), 200);
-    } catch (err) {
-      toast.error("Delete failed!");
+  const fileUpload = (file, setFieldValue, fieldNameId, fieldNameUrl) => {
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please upload an image file");
+      return;
     }
-  };
 
-  const handleImageChange = (event, setFieldValue) => {
-    const file = event.currentTarget.files[0];
-    if (file) {
-      setFieldValue("logo", file);
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setPreviewImage(e.target.result);
-      };
-      reader.readAsDataURL(file);
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("File size should be less than 5MB");
+      return;
     }
-  };
 
-  const handleDragOver = (e) => {
-    e.preventDefault();
-    setDragOver(true);
-  };
-
-  const handleDragLeave = (e) => {
-    e.preventDefault();
-    setDragOver(false);
-  };
-
-  const handleDrop = (e, setFieldValue) => {
-    e.preventDefault();
-    setDragOver(false);
-
-    const files = e.dataTransfer.files;
-    if (files && files[0]) {
-      const file = files[0];
-      if (file.type.startsWith("image/")) {
-        setFieldValue("logo", file);
-
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          setPreviewImage(e.target.result);
-        };
-        reader.readAsDataURL(file);
-      } else {
-        toast.error("Please drop an image file");
-      }
-    }
-  };
-
-  const handleSubmit = async (values, { resetForm }) => {
     const formData = new FormData();
-    if (values.logo) {
-      formData.append("logo", values.logo);
-    }
+    formData.append("images", file);
 
-    try {
-      if (editItem) {
-        await patch("companylogo", editItem.id, formData);
-        setEditItem(null);
-        toast.success("Company logo updated successfully!");
-      } else {
-        await post("companylogo", formData);
-        toast.success("Company logo uploaded successfully!");
-      }
-      setPreviewImage(null);
-      resetForm();
-      setTimeout(() => refetch(), 200);
-    } catch (err) {
-      toast.error("Operation failed!");
+    axios
+      .post("https://sitebackend.aayamglobal.com/fileupload/", formData)
+      .then((res) => {
+        const uploaded = res.data.fileupload;
+        if (uploaded && uploaded.id) {
+          setFieldValue(fieldNameId, uploaded.id);
+          setFieldValue(fieldNameUrl, uploaded.imageurl);
+          toast.success("Logo uploaded successfully!");
+        } else {
+          toast.error("Failed to get uploaded file data");
+        }
+      })
+      .catch((err) => {
+        console.error("Upload error:", err);
+        toast.error("Image upload failed");
+      });
+  };
+
+  const handleSubmit = (values, { resetForm }) => {
+    const payload = {
+      logo: values.logoId,
+    };
+
+    if (logoData) {
+      patch(`companylogo/${logoData.id}`, payload)
+        .then(() => {
+          toast.success("Company logo updated successfully!");
+          refetch();
+        })
+        .catch((err) => {
+          console.error("Update error:", err);
+          toast.error("Failed to update logo");
+        });
+    } else {
+      post("companylogo", payload)
+        .then(() => {
+          toast.success("Company logo added successfully!");
+          resetForm();
+          refetch();
+        })
+        .catch((err) => {
+          console.error("Create error:", err);
+          toast.error("Failed to add logo");
+        });
+    }
+  };
+
+  const handleDelete = () => {
+    if (!logoData?.id) return;
+
+    if (window.confirm("Are you sure you want to delete the company logo?")) {
+      deleteData(`companylogo/${logoData.id}`)
+        .then(() => {
+          toast.success("Company logo deleted successfully!");
+          refetch();
+        })
+        .catch((err) => {
+          console.error("Delete error:", err);
+          toast.error("Failed to delete logo");
+        });
     }
   };
 
@@ -127,7 +112,7 @@ export default function CompanyLogo() {
             Company Logo Management
           </h3>
           <p className="text-sm text-gray-600">
-            Upload and manage your company's official logo.
+            Upload or update your company's official logo.
           </p>
         </div>
 
@@ -136,222 +121,120 @@ export default function CompanyLogo() {
             <Formik
               enableReinitialize
               initialValues={{
-                logo: null,
+                logoId: currentLogo?.id || "",
+                logoUrl: currentLogo?.imageurl || "",
               }}
               validationSchema={schema}
               onSubmit={handleSubmit}
             >
               {({ handleSubmit, setFieldValue, values, resetForm }) => (
-                <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
-                  <div className="flex flex-col gap-1">
+                <Form onSubmit={handleSubmit} className="flex flex-col gap-8">
+                  <div>
                     <label className="text-sm font-medium text-gray-700">
-                      Upload Company Logo *
+                      Company Logo *
                     </label>
-                    <div
-                      className={`border-2 border-dashed rounded-lg p-8 text-center transition-all cursor-pointer
-                        ${
-                          dragOver
-                            ? "border-blue-400 bg-blue-50"
-                            : "border-gray-300 hover:border-blue-400 hover:bg-gray-50"
-                        }`}
-                      onDragOver={handleDragOver}
-                      onDragLeave={handleDragLeave}
-                      onDrop={(e) => handleDrop(e, setFieldValue)}
+                    <label
+                      htmlFor="logo-upload"
+                      className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-xl p-6 cursor-pointer hover:border-[#166a63] transition mt-2 min-h-[200px]"
                     >
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => handleImageChange(e, setFieldValue)}
-                        className="hidden"
-                        id="company-logo-upload"
-                      />
-                      <label
-                        htmlFor="company-logo-upload"
-                        className="cursor-pointer flex flex-col items-center justify-center"
-                      >
-                        {previewImage ? (
-                          <div className="mb-4">
-                            <div className="w-64 h-32 mx-auto border-2 border-gray-200 rounded-lg bg-white p-4 flex items-center justify-center">
-                              <img
-                                src={previewImage}
-                                alt="Logo preview"
-                                className="max-w-full max-h-full object-contain"
-                              />
-                            </div>
-                            <p className="text-sm text-green-600 mt-2">
-                              Logo selected
-                            </p>
-                          </div>
-                        ) : editItem && editItem.logo?.url ? (
-                          <div className="mb-4">
-                            <div className="w-64 h-32 mx-auto border-2 border-gray-200 rounded-lg bg-white p-4 flex items-center justify-center">
-                              <img
-                                src={editItem.logo.url}
-                                alt="Current company logo"
-                                className="max-w-full max-h-full object-contain"
-                              />
-                            </div>
-                            <p className="text-sm text-gray-600 mt-2">
-                              Current company logo
-                            </p>
-                          </div>
-                        ) : (
-                          <>
-                            <MdCloudUpload className="text-5xl text-gray-400 mb-4" />
-                            <p className="text-lg text-gray-600 mb-2 font-medium">
-                              {editItem
-                                ? "Replace Logo"
-                                : "Upload Company Logo"}
-                            </p>
-                            <p className="text-sm text-gray-500 mb-1">
-                              Click to browse or drag and drop
-                            </p>
-                            <p className="text-xs text-gray-400">
-                              PNG, JPG, SVG, WEBP • Max 5MB
-                            </p>
-                          </>
-                        )}
-                      </label>
-                    </div>
-
-                    <ErrorMessage
-                      name="logo"
-                      component="div"
-                      className="text-red-500 text-sm mt-2"
-                    />
-
-                    {values.logo && (
-                      <div className="mt-3 p-3 bg-gray-50 rounded-lg">
-                        <p className="text-sm font-medium text-gray-700">
-                          File Details:
-                        </p>
-                        <div className="text-xs text-gray-600 mt-1 space-y-1">
-                          <p>Name: {values.logo.name}</p>
-                          <p>Type: {values.logo.type}</p>
-                          <p>
-                            Size: {(values.logo.size / 1024 / 1024).toFixed(2)}{" "}
-                            MB
+                      {values.logoUrl ? (
+                        <img
+                          src={values.logoUrl}
+                          alt="Company Logo"
+                          className="max-h-40 max-w-full object-contain"
+                        />
+                      ) : (
+                        <div className="text-center">
+                          <BsImages className="text-gray-300 text-5xl mx-auto mb-2" />
+                          <p className="text-sm text-gray-500">
+                            Click to upload logo
+                          </p>
+                          <p className="text-xs text-gray-400 mt-1">
+                            Recommended: PNG, JPG, SVG (Max 5MB)
                           </p>
                         </div>
-                      </div>
-                    )}
+                      )}
+                    </label>
+                    <input
+                      id="logo-upload"
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files[0];
+                        if (file) {
+                          fileUpload(file, setFieldValue, "logoId", "logoUrl");
+                        }
+                      }}
+                    />
+                    <ErrorMessage
+                      name="logoId"
+                      component="div"
+                      className="text-red-500 text-sm mt-1"
+                    />
                   </div>
 
-                  {/* Buttons */}
                   <div className="flex gap-3">
                     <button
                       type="submit"
-                      disabled={postLoading || patchLoading || !values.logo}
-                      className="bg-red-600 hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition text-white font-semibold py-3 px-8 rounded-full flex items-center gap-2"
+                      disabled={patching || posting}
+                      className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                     >
-                      {postLoading || patchLoading ? (
-                        <>
-                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                          {editItem ? "Updating..." : "Uploading..."}
-                        </>
-                      ) : (
-                        <>
-                          <MdCloudUpload size={18} />
-                          {editItem ? "Update Logo" : "Upload Logo"}
-                        </>
-                      )}
+                      {patching || posting
+                        ? "Saving..."
+                        : logoData
+                        ? "Update Company Logo"
+                        : "Add Company Logo"}
                     </button>
 
-                    {(editItem || values.logo) && (
+                    {logoData && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setEditItem(null);
-                          setPreviewImage(null);
-                          resetForm();
-                        }}
-                        className="bg-gray-500 hover:bg-gray-600 transition text-white font-semibold py-3 px-6 rounded-full"
+                        onClick={handleDelete}
+                        disabled={deleting}
+                        className="bg-gray-600 hover:bg-gray-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                       >
-                        Cancel
+                        {deleting ? "Deleting..." : "Delete Logo"}
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => resetForm()}
+                      className="border border-gray-300 hover:bg-gray-50 transition text-gray-700 text-sm font-semibold py-2.5 px-10 rounded-full"
+                    >
+                      Reset
+                    </button>
                   </div>
                 </Form>
               )}
             </Formik>
 
-            {/* Company Logos List */}
-            <div className="mt-8 border-t pt-8">
-              <h4 className="text-lg font-semibold text-gray-800 mb-6">
-                Company Logos ({logoData.length})
-              </h4>
-
-              {logoData.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {logoData.map((logo) => (
-                    <div
-                      key={logo.id}
-                      className="bg-white group relative overflow-hidden rounded-lg border border-gray-200 p-6 hover:shadow-md transition-all duration-300"
-                    >
-                      {/* Logo Preview */}
-                      <div className="aspect-video w-full bg-white border-2 border-gray-100 rounded-lg p-4 flex items-center justify-center">
-                        {logo.logo?.url ? (
-                          <img
-                            src={logo.logo.url}
-                            alt="Company logo"
-                            className="max-w-full max-h-full object-contain"
-                          />
-                        ) : (
-                          <div className="text-gray-400 text-center">
-                            <MdImage size={48} />
-                            <p className="text-sm mt-2">No Logo</p>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Logo Info */}
-                      <div className="mt-4 text-center">
-                        <p className="text-xs text-gray-500 font-mono truncate">
-                          ID: {logo.id}
-                        </p>
-                        {logo.logo?.filename && (
-                          <p className="text-xs text-gray-600 truncate mt-1">
-                            {logo.logo.filename}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Action Buttons */}
-                      <div className="flex gap-2 absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                        <button
-                          onClick={() => handleDelete(logo.id)}
-                          className="h-8 w-8 bg-red-600 hover:bg-red-700 text-white flex items-center justify-center rounded shadow transition-colors"
-                        >
-                          <MdDelete size={16} />
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            setEditItem(logo);
-                            if (logo.logo?.url) {
-                              setPreviewImage(logo.logo.url);
-                            }
-                          }}
-                          className="h-8 w-8 bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center rounded shadow transition-colors"
-                        >
-                          <MdCloudUpload size={16} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+            {currentLogo ? (
+              <div className="mt-10 border-t pt-8">
+                <h4 className="text-lg font-semibold text-gray-800 mb-4 text-center">
+                  Current Company Logo
+                </h4>
+                <div className="flex justify-center">
+                  <div className="w-48 h-48 border border-gray-200 rounded-lg flex flex-col items-center justify-center p-4 bg-white">
+                    <img
+                      src={currentLogo.imageurl}
+                      alt="Current Company Logo"
+                      className="max-w-full max-h-full object-contain"
+                    />
+                    <p className="text-xs mt-2 text-gray-500">Current Logo</p>
+                  </div>
                 </div>
-              ) : (
-                <div className="text-center py-12 border-2 border-dashed border-gray-300 rounded-lg">
-                  <MdImage className="text-6xl text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold text-gray-600 mb-2">
-                    No Company Logo Uploaded
-                  </h3>
-                  <p className="text-gray-500 max-w-md mx-auto">
-                    Upload your company's official logo using the form above.
-                  </p>
-                </div>
-              )}
-            </div>
+              </div>
+            ) : (
+              <div className="text-center py-10 border-t">
+                <BsImages className="text-gray-300 text-6xl mx-auto mb-4" />
+                <p className="text-gray-600">No company logo uploaded yet.</p>
+                <p className="text-sm text-gray-500 mt-1">
+                  Upload a logo using the form above.
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>

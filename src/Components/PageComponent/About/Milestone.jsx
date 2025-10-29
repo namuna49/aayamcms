@@ -24,23 +24,25 @@ export default function MileStone() {
   const editor = useRef(null);
   const { data, loading, error, refetch } = useGetData("aboutusmilestone");
   const { patchData, load: patchLoading } = usePatchData();
-
-  const [editItem, setEditItem] = useState(null);
+  const [showUpdateForm, setShowUpdateForm] = useState(false);
 
   if (loading) return <p>Loading...</p>;
-  if (error) return <p>Error: {error.message}</p>;
+  if (error) return <p className="text-red-500">Error: {error.message}</p>;
 
-  const handleUpdate = async (values) => {
+  const milestoneItem = data && data.length > 0 ? data[0] : null;
+
+  const handleUpdate = async (values, { resetForm }) => {
     try {
-      if (!editItem) {
-        toast.error("No item selected for editing!");
+      if (!milestoneItem) {
+        toast.error("No milestone data found to update!");
         return;
       }
 
-      await patchData(`aboutusmilestone/${editItem.id}`, values);
+      await patchData(`aboutusmilestone/${milestoneItem.id}`, values);
       toast.success("Updated successfully!");
-      setEditItem(null);
+      setShowUpdateForm(false);
       refetch();
+      resetForm();
     } catch (err) {
       toast.error(err.response?.data?.message || "Update failed!");
       console.error("Update error:", err);
@@ -51,8 +53,6 @@ export default function MileStone() {
     { name: "title", label: "Title", type: "text" },
     { name: "subtitle", label: "Subtitle", type: "text" },
   ];
-
-  const milestoneItem = data && data.length > 0 ? data[0] : null;
 
   return (
     <div className="w-full py-10">
@@ -67,18 +67,17 @@ export default function MileStone() {
 
         <div className="w-[75%]">
           <div className="w-full bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
-            {!milestoneItem && !editItem ? (
+            {!milestoneItem ? (
               <div className="text-center py-8">
                 <p className="text-gray-500">No milestone found.</p>
               </div>
-            ) : (
+            ) : showUpdateForm ? (
               <Formik
                 enableReinitialize
                 initialValues={{
-                  title: editItem?.title || milestoneItem?.title || "",
-                  subtitle: editItem?.subtitle || milestoneItem?.subtitle || "",
-                  description:
-                    editItem?.description || milestoneItem?.description || "",
+                  title: milestoneItem?.title || "",
+                  subtitle: milestoneItem?.subtitle || "",
+                  description: milestoneItem?.description || "",
                 }}
                 validationSchema={validationSchema}
                 onSubmit={handleUpdate}
@@ -94,7 +93,7 @@ export default function MileStone() {
                           name={field.name}
                           type={field.type}
                           placeholder={`Enter ${field.label.toLowerCase()}`}
-                          className="border border-gray-300 px-4 py-2 rounded-md outline-0"
+                          className="border border-gray-300 px-4 py-2 rounded-md outline-0 focus:border-red-500 focus:ring-1 focus:ring-red-500"
                         />
                         <ErrorMessage
                           name={field.name}
@@ -128,25 +127,43 @@ export default function MileStone() {
                         disabled={patchLoading}
                         className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                       >
-                        {patchLoading ? "Updating..." : "Update Milestone"}
+                        {patchLoading ? "Updating..." : "Save Changes"}
                       </button>
 
-                      {editItem && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditItem(null);
-                            resetForm();
-                          }}
-                          className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
-                        >
-                          Cancel
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowUpdateForm(false);
+                          resetForm();
+                        }}
+                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full"
+                      >
+                        Cancel
+                      </button>
                     </div>
                   </Form>
                 )}
               </Formik>
+            ) : (
+              <div className="bg-gray-50 rounded-lg p-6 border border-gray-200 flex flex-col gap-4">
+                <h4 className="text-lg font-semibold text-gray-800">
+                  {milestoneItem.title}
+                </h4>
+                <p className="text-sm text-gray-600 font-medium">
+                  {milestoneItem.subtitle}
+                </p>
+                <p className="text-gray-700 mt-1 line-clamp-2">
+                  {milestoneItem.description}
+                </p>
+                <div className="mt-4">
+                  <button
+                    onClick={() => setShowUpdateForm(true)}
+                    className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                  >
+                    Update Milestone
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>

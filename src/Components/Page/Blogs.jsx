@@ -1,12 +1,11 @@
 import React from "react";
-import BlogsandUpdates from "../PageComponent/Blogs/BlogsandUpdates";
 import BlogCategories from "../PageComponent/Blogs/BlogCategories";
+import BlogTable from "../PageComponent/Blogs/BlogTable";
 
 const Blogs = () => {
   return (
     <div>
-      <BlogsandUpdates />
-      <BlogCategories />
+      <BlogTable />
     </div>
   );
 };
