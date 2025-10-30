@@ -1,36 +1,32 @@
-import { useState } from "react";
 import axios from "axios";
+import { useState } from "react";
 
 const usePostData = () => {
-  const [load, setLoading] = useState(false);
-  const [err, setError] = useState(null);
-  const [response, setResponse] = useState(null);
+  const [load, setLoad] = useState(false);
 
-  const post = async (url, payload, reset) => {
-    setLoading(true);
-    setError(null);
-    setResponse(null);
-
+  const post = async (url, data) => {
+    setLoad(true);
     try {
-      const config = payload instanceof FormData ? {} : {
-        headers: { 'Content-Type': 'application/json' },
-      };
-
-      const res = axios.post(`https://sitebackend.aayamglobal.com/${url}`, payload, config)
- 
-      setResponse(res.data);
-      if (reset) reset();
-      return res.data;
+      const isFormData = data instanceof FormData;
+      const res = await axios.post(
+        `https://sitebackend.aayamglobal.com/${url}`,
+        data,
+        {
+          headers: {
+            "Content-Type": isFormData ? "multipart/form-data" : "application/json",
+          },
+        }
+      );
+      return res;
     } catch (error) {
-      console.error("Axios POST error:", error.response || error);
-      setError(error);
+      console.error("POST error:", error);
       throw error;
     } finally {
-      setLoading(false);
+      setLoad(false);
     }
   };
 
-  return { post, load, err, response };
+  return { post, load };
 };
 
 export default usePostData;
