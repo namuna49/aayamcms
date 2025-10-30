@@ -6,7 +6,6 @@ import AboutUsCeoSays from "../PageComponent/About/AboutUsCeoSays";
 import AboutUsCeo from "../PageComponent/About/AboutUsCeo";
 import Labels from "../PageComponent/Home/Label";
 import AboutUsGroupTypes from "../PageComponent/About/AboutUsGroupType";
-import AboutUsTeams from "../PageComponent/About/AboutUsTeam";
 import AboutUsMorby from "../PageComponent/About/AboutUsmorby";
 import Milestone from "../PageComponent/About/Milestone";
 import Gettoknowimages from "../PageComponent/About/GetToKnowImages";
@@ -24,7 +23,6 @@ function About() {
       <Milestone />
       <Labels />
       <AboutUsGroupTypes />
-      <AboutUsTeams />
     </div>
   );
 }

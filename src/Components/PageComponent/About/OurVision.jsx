@@ -191,7 +191,6 @@ export default function OurVisionHero() {
                       </>
                     )}
 
-                    {/* Action Buttons */}
                     <div className="flex gap-3 pt-2">
                       {!showUpdateForm && (
                         <button

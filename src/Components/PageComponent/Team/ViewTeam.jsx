@@ -9,7 +9,7 @@ import {
 
 export default function ViewTeam({ member, onClose }) {
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-gray-200 bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <h2 className="text-xl font-semibold text-gray-900">
@@ -48,7 +48,6 @@ export default function ViewTeam({ member, onClose }) {
             </div>
           </div>
 
-          {/* Description */}
           <div>
             <div className="flex items-center gap-2 mb-3">
               <MdDescription className="text-red-600" size={20} />
@@ -63,7 +62,6 @@ export default function ViewTeam({ member, onClose }) {
             </div>
           </div>
 
-          {/* Social Links */}
           {(member.facebooklink ||
             member.instagramlink ||
             member.linkedinlink) && (
@@ -80,7 +78,7 @@ export default function ViewTeam({ member, onClose }) {
                     href={member.facebooklink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                    className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors font-medium"
                   >
                     Facebook
                   </a>
@@ -90,7 +88,7 @@ export default function ViewTeam({ member, onClose }) {
                     href={member.instagramlink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="bg-pink-600 text-white px-4 py-2 rounded-lg hover:bg-pink-700 transition-colors font-medium"
+                    className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors font-medium"
                   >
                     Instagram
                   </a>
@@ -100,7 +98,7 @@ export default function ViewTeam({ member, onClose }) {
                     href={member.linkedinlink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="bg-blue-800 text-white px-4 py-2 rounded-lg hover:bg-blue-900 transition-colors font-medium"
+                    className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors font-medium"
                   >
                     LinkedIn
                   </a>

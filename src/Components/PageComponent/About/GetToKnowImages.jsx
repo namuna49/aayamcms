@@ -25,6 +25,7 @@ export default function Gettoknowimages() {
   if (loading) return <p>Loading...</p>;
   if (error) return <p className="text-red-500">Error: {error.message}</p>;
 
+  // Upload image and add to form state
   const handleFileUpload = async (file, setFieldValue, values) => {
     if (!file) return;
     const formData = new FormData();
@@ -37,11 +38,8 @@ export default function Gettoknowimages() {
       );
       const uploaded = res.data.fileupload;
       if (uploaded?.id) {
-        // Add new image to array
-        const newIds = [...values.imageids, uploaded.id];
-        setFieldValue("imageids", newIds);
-        const newUrls = [...values.imageUrls, uploaded.imageurl];
-        setFieldValue("imageUrls", newUrls);
+        setFieldValue("imageids", [...values.imageids, uploaded.id]);
+        setFieldValue("imageUrls", [...values.imageUrls, uploaded.imageurl]);
         toast.success("Image uploaded!");
       }
     } catch (err) {
@@ -50,6 +48,7 @@ export default function Gettoknowimages() {
     }
   };
 
+  // Delete a single image from current form entry
   const handleDeleteImageFromEntry = (index, setFieldValue, values) => {
     const newIds = [...values.imageids];
     const newUrls = [...values.imageUrls];
@@ -59,13 +58,17 @@ export default function Gettoknowimages() {
     setFieldValue("imageUrls", newUrls);
   };
 
+  // Delete an entry from backend and update UI immediately
   const handleDeleteEntry = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this entry?")) return;
     try {
       await deleteData(`gettoknowimages/${id}`);
       toast.success("Deleted successfully!");
-      setTimeout(() => refetch(), 200);
+      // Clear edit form if editing deleted item
+      if (editItem?.id === id) setEditItem(null);
+      // Remove deleted item from UI immediately
+      refetch();
     } catch (err) {
+      console.error(err);
       toast.error("Delete failed!");
     }
   };
@@ -78,7 +81,7 @@ export default function Gettoknowimages() {
       toast.success("Updated successfully!");
       setEditItem(null);
       resetForm();
-      setTimeout(() => refetch(), 200);
+      refetch();
     } catch (err) {
       console.error(err);
       toast.error("Update failed!");
@@ -90,7 +93,7 @@ export default function Gettoknowimages() {
       await postData("gettoknowimages", { imageid: values.imageids });
       toast.success("Created successfully!");
       resetForm();
-      setTimeout(() => refetch(), 200);
+      refetch();
     } catch (err) {
       console.error(err);
       toast.error("Create failed!");
@@ -124,6 +127,7 @@ export default function Gettoknowimages() {
             >
               {({ handleSubmit, setFieldValue, values, resetForm }) => (
                 <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
+                  {/* Image Upload */}
                   <div className="flex flex-col gap-1">
                     <label className="text-sm font-medium text-gray-700">
                       Images *
@@ -183,11 +187,12 @@ export default function Gettoknowimages() {
                     />
                   </div>
 
+                  {/* Buttons */}
                   <div className="flex gap-3">
                     <button
                       type="submit"
                       disabled={postLoading || patchLoading}
-                      className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
+                      className="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                     >
                       {editItem
                         ? patchLoading
@@ -205,13 +210,14 @@ export default function Gettoknowimages() {
                           setEditItem(null);
                           resetForm();
                         }}
-                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                        className="bg-gray-400 hover:bg-gray-500 text-white text-sm font-semibold py-2.5 px-6 rounded-full"
                       >
                         Cancel
                       </button>
                     )}
                   </div>
 
+                  {/* Existing entries */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5 mt-6">
                     {data.map((val) => (
                       <div

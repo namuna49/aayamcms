@@ -15,7 +15,6 @@ function Navbar() {
           <div className="flex items-center gap-3 cursor-pointer group">
             <div className="text-right">
               <p className="text-sm font-medium text-gray-900">Admin User</p>
-              <p className="text-xs text-gray-500">Administrator</p>
             </div>
             <IoPersonCircleSharp className="text-red-700 text-3xl transition-transform duration-300 group-hover:scale-110" />
           </div>

@@ -254,7 +254,7 @@ export default function TeamTable() {
                             </button>
 
                             {openDropdownId === member.id && (
-                              <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-gray-200 rounded-lg shadow-lg z-50 py-2">
+                              <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-gray-200 rounded-lg shadow-xl z-50 py-2 transform translate-y-1">
                                 <button
                                   onClick={() => {
                                     setViewItem(member);

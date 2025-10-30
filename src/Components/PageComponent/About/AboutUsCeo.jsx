@@ -5,6 +5,7 @@ import { BsImages } from "react-icons/bs";
 import toast from "react-hot-toast";
 import useGetData from "../../../lib/GetDatas";
 import usePatchData from "../../../lib/PatchData";
+import usePostData from "../../../lib/PostData";
 import useDeleteData from "../../../lib/DeleteData";
 import axios from "axios";
 import JoditEditor from "jodit-react";
@@ -14,13 +15,16 @@ const schema = Yup.object().shape({
   position: Yup.string().required("Position is required"),
   description: Yup.string().required("Description is required"),
   moreinfo: Yup.string().required("More info is required"),
-  ceoimageid: Yup.mixed().required("CEO image is required"),
+  ceoimageid: Yup.object().shape({
+    id: Yup.number().required("CEO image is required"),
+  }),
 });
 
 export default function AboutUsCeo() {
   const editor = useRef(null);
   const { data, loading, error, refetch } = useGetData("aboutusceo");
   const { patch: patchData, load: patchLoading } = usePatchData();
+  const { post: postData, load: postLoading } = usePostData();
   const { deleteData } = useDeleteData();
 
   const [showForm, setShowForm] = useState(false);
@@ -28,9 +32,9 @@ export default function AboutUsCeo() {
   if (loading) return <p>Loading...</p>;
   if (error) return <p className="text-red-500">Error: {error.message}</p>;
 
-  // Only one CEO entry expected
   const ceo = Array.isArray(data) && data.length > 0 ? data[0] : null;
 
+  // File upload
   const handleFileUpload = async (file, setFieldValue) => {
     if (!file) return;
     const formData = new FormData();
@@ -39,12 +43,14 @@ export default function AboutUsCeo() {
     try {
       const res = await axios.post(
         "https://sitebackend.aayamglobal.com/fileupload/",
-        formData
+        formData,
+        { headers: { "Content-Type": "multipart/form-data" } }
       );
 
       const uploaded = res.data.fileupload;
+
       if (uploaded && uploaded.id) {
-        setFieldValue("ceoimageid", uploaded.id);
+        setFieldValue("ceoimageid", { id: uploaded.id }); // only send {id}
         setFieldValue("imageUrl", uploaded.imageurl || uploaded.url);
         toast.success("Image uploaded successfully!");
       } else {
@@ -56,32 +62,39 @@ export default function AboutUsCeo() {
     }
   };
 
-  const handleUpdate = async (values, { resetForm }) => {
-    const formData = new FormData();
-    formData.append("ceoname", values.ceoname);
-    formData.append("position", values.position);
-    formData.append("description", values.description);
-    formData.append("moreinfo", values.moreinfo);
-    formData.append("ceoimageid", values.ceoimageid);
-
+  // Submit handler
+  const handleSubmit = async (values, { resetForm }) => {
     try {
+      const payload = {
+        ceoname: values.ceoname,
+        position: values.position,
+        description: values.description,
+        moreinfo: values.moreinfo,
+        ceoimageid: { id: values.ceoimageid.id }, // only id
+      };
+
       if (ceo) {
-        await patchData(`aboutusceo/${ceo.id}`, formData);
+        await patchData(`aboutusceo/${ceo.id}`, payload);
         toast.success("CEO updated successfully!");
+      } else {
+        await postData("aboutusceo", payload);
+        toast.success("CEO created successfully!");
       }
+
       resetForm();
       setShowForm(false);
       refetch();
     } catch (err) {
       console.error(err);
-      toast.error("Update failed!");
+      toast.error("Operation failed!");
     }
   };
 
+  // Delete handler
   const handleDelete = async (id) => {
     try {
       await deleteData(`aboutusceo/${id}`);
-      toast.success("Deleted successfully!");
+      toast.success("CEO deleted successfully!");
       refetch();
     } catch (err) {
       console.error(err);
@@ -91,22 +104,23 @@ export default function AboutUsCeo() {
 
   return (
     <div className="w-full py-10">
-      <div className="flex gap-10 flex-col lg:flex-row">
-        {/* Info Panel */}
-        <div className="w-full lg:w-[25%]">
+      <div className="flex flex-col lg:flex-row gap-10">
+        {/* Left Panel */}
+        <div className="w-full lg:w-[25%] flex flex-col gap-4">
           <h3 className="text-base font-semibold underline mb-2">
             About Us - CEO
           </h3>
           <p className="text-sm text-gray-600">
             Update CEO information including image, name, position, description,
-            and additional info.
+            and more info.
           </p>
         </div>
 
+        {/* Right Panel */}
         <div className="w-full lg:w-[75%]">
           <div className="bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
             {/* CEO Card */}
-            {ceo && (
+            {ceo && !showForm && (
               <div className="border border-gray-200 rounded-lg shadow-md p-4 flex flex-col items-center gap-3">
                 <img
                   src={ceo.ceoimageid?.imageurl || ceo.ceoimageid?.url}
@@ -119,13 +133,13 @@ export default function AboutUsCeo() {
                 <div className="flex gap-3 mt-2">
                   <button
                     onClick={() => setShowForm(true)}
-                    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1 rounded-full text-sm font-medium"
+                    className="bg-red-600 hover:bg-red-700 text-white py-2.5 px-6 rounded-full text-sm font-semibold"
                   >
-                    Edit
+                    Update CEO
                   </button>
                   <button
                     onClick={() => handleDelete(ceo.id)}
-                    className="bg-red-600 hover:bg-red-700 text-white px-4 py-1 rounded-full text-sm font-medium"
+                    className="bg-gray-400 hover:bg-gray-500 text-white py-2.5 px-6 rounded-full text-sm font-semibold"
                   >
                     Delete
                   </button>
@@ -133,23 +147,23 @@ export default function AboutUsCeo() {
               </div>
             )}
 
-            {/* Update Form */}
-            {showForm && ceo && (
+            {/* Form */}
+            {showForm && (
               <Formik
                 enableReinitialize
                 initialValues={{
-                  ceoname: ceo.ceoname || "",
-                  position: ceo.position || "",
-                  description: ceo.description || "",
-                  moreinfo: ceo.moreinfo || "",
-                  ceoimageid: ceo.ceoimageid?.id || "",
+                  ceoname: ceo?.ceoname || "",
+                  position: ceo?.position || "",
+                  description: ceo?.description || "",
+                  moreinfo: ceo?.moreinfo || "",
+                  ceoimageid: ceo?.ceoimageid || {},
                   imageUrl:
-                    ceo.ceoimageid?.imageurl || ceo.ceoimageid?.url || "",
+                    ceo?.ceoimageid?.imageurl || ceo?.ceoimageid?.url || "",
                 }}
                 validationSchema={schema}
-                onSubmit={handleUpdate}
+                onSubmit={handleSubmit}
               >
-                {({ values, setFieldValue, handleSubmit, resetForm }) => (
+                {({ values, setFieldValue, handleSubmit }) => (
                   <Form className="flex flex-col gap-6" onSubmit={handleSubmit}>
                     {/* Image Upload */}
                     <div className="flex flex-col gap-1">
@@ -180,7 +194,7 @@ export default function AboutUsCeo() {
                         }
                       />
                       <ErrorMessage
-                        name="ceoimageid"
+                        name="ceoimageid.id"
                         component="div"
                         className="text-red-500 text-sm"
                       />
@@ -229,14 +243,18 @@ export default function AboutUsCeo() {
                       />
                     </div>
 
-                    {/* Update Button */}
+                    {/* Buttons */}
                     <div className="flex gap-3 mt-4">
                       <button
                         type="submit"
-                        disabled={patchLoading}
+                        disabled={patchLoading || postLoading}
                         className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                       >
-                        {patchLoading ? "Updating..." : "Update CEO"}
+                        {patchLoading || postLoading
+                          ? "Saving..."
+                          : ceo
+                          ? "Update CEO"
+                          : "Create CEO"}
                       </button>
                       <button
                         type="button"

@@ -94,7 +94,6 @@ export default function AboutUsGroupType() {
   return (
     <div className="w-full py-10">
       <div className="flex gap-10">
-        {/* Info Section */}
         <div className="w-[25%]">
           <h3 className="text-base font-semibold underline mb-2">
             About Us Group Type
@@ -104,7 +103,6 @@ export default function AboutUsGroupType() {
           </p>
         </div>
 
-        {/* Form Section */}
         <div className="w-[75%]">
           <div className="bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
             {!showForm ? (

@@ -48,6 +48,8 @@ import AddImage from "./Components/PageComponent/Images/AddImage";
 import EditImage from "./Components/PageComponent/Images/EditImage";
 import ViewImagePage from "./Components/PageComponent/Images/ViewImagePage";
 import Team from "./Components/Page/Team";
+import AddEligibility from "./Components/PageComponent/Pages/AddEligibility";
+import EditEligibility from "./Components/PageComponent/Pages/EditEligibility";
 
 function App() {
   return (
@@ -74,6 +76,8 @@ function App() {
         <Route path="/faq/edit/:id" element={<FaqFormPage />} />
         <Route path="/faq/view/:id" element={<ViewFaqPage />} />
         <Route path="/eligibility" element={<Eligibility />} />
+        <Route path="/eligibility" element={<AddEligibility />} />
+        <Route path="/eligibility/edit/:id" element={<EditEligibility />} />
         <Route path="/requirements" element={<Requirements />} />
         <Route path="/contactadvice" element={<ContactAdvice />} />
         <Route path="/admissiontopsection" element={<AdmissionTop />} />

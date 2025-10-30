@@ -4,6 +4,7 @@ import * as Yup from "yup";
 import toast from "react-hot-toast";
 import useGetData from "../../../lib/GetDatas";
 import usePatchData from "../../../lib/PatchData";
+import usePostData from "../../../lib/PostData";
 
 const validationSchema = Yup.object({
   title: Yup.string()
@@ -21,43 +22,38 @@ const validationSchema = Yup.object({
 
 export default function AboutUsCeoSays() {
   const { data, loading, error, refetch } = useGetData("aboutusceosays");
-  const { patch: patchData, load: patchLoading } = usePatchData();
-
-  const [showUpdateForm, setShowUpdateForm] = useState(false);
+  const { patchData, load: patchLoading } = usePatchData();
+  const { postData, load: postLoading } = usePostData();
+  const [showForm, setShowForm] = useState(false);
 
   if (loading) return <p>Loading...</p>;
   if (error) return <p className="text-red-500">Error: {error.message}</p>;
 
-  const ceoSaysItem = data && data.length > 0 ? data[0] : null;
+  const ceoItem = data && data.length > 0 ? data[0] : null;
 
-  const handleUpdate = async (values, { resetForm }) => {
+  const handleSubmit = async (values, { resetForm }) => {
     try {
-      if (!ceoSaysItem) {
-        toast.error("No CEO says data found to update!");
-        return;
-      }
-
-      await patchData("aboutusceosays", ceoSaysItem.id, values, () => {
+      if (ceoItem) {
+        await patchData(`aboutusceosays/${ceoItem.id}`, values);
         toast.success("Updated successfully!");
-        setShowUpdateForm(false);
-        refetch();
-        resetForm();
-      });
+      } else {
+        await postData("aboutusceosays", values);
+        toast.success("Created successfully!");
+      }
+      setShowForm(false);
+      refetch();
+      resetForm();
     } catch (err) {
-      console.error("Update error:", err);
-      toast.error("Update failed!");
+      console.error("Operation error:", err);
+      toast.error("Operation failed!");
     }
   };
 
-  const formFields = [
-    { name: "title", label: "Title", type: "text" },
-    { name: "subtitle", label: "Subtitle", type: "text" },
-  ];
-
   return (
     <div className="w-full py-10">
-      <div className="flex gap-10">
-        <div className="w-[25%]">
+      <div className="flex flex-col lg:flex-row gap-10">
+        {/* Left panel (25%) */}
+        <div className="w-full lg:w-[25%] flex flex-col gap-4">
           <h3 className="text-base font-semibold underline mb-2">
             About Us - CEO Says
           </h3>
@@ -66,81 +62,105 @@ export default function AboutUsCeoSays() {
             description.
           </p>
         </div>
-        <div className="w-[75%]">
+
+        {/* Right panel (75%) */}
+        <div className="w-full lg:w-[75%]">
           <div className="w-full bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
-            {!ceoSaysItem ? (
-              <div className="text-center py-8">
-                <p className="text-gray-500">No CEO says data found.</p>
-                <p className="text-sm text-gray-400 mt-2">
-                  Contact admin to create initial CEO says entry.
+            {/* Display CEO data */}
+            {ceoItem && !showForm && (
+              <>
+                <h4 className="text-lg font-semibold text-gray-800">
+                  {ceoItem.title}
+                </h4>
+                <p className="text-gray-700 whitespace-pre-line">
+                  {ceoItem.description}
                 </p>
-              </div>
-            ) : showUpdateForm ? (
+                <button
+                  onClick={() => setShowForm(true)}
+                  className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full self-start"
+                >
+                  Update CEO Message
+                </button>
+
+                {!ceoItem && !showForm && (
+                  <button
+                    onClick={() => setShowForm(true)}
+                    className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full self-start"
+                  >
+                    Create CEO Message
+                  </button>
+                )}
+              </>
+            )}
+
+            {/* Form for create/update */}
+            {showForm && (
               <Formik
                 enableReinitialize
                 initialValues={{
-                  title: ceoSaysItem?.title || "",
-                  subtitle: ceoSaysItem?.subtitle || "",
-                  description: ceoSaysItem?.description || "",
+                  title: ceoItem?.title || "",
+                  subtitle: ceoItem?.subtitle || "",
+                  description: ceoItem?.description || "",
                 }}
                 validationSchema={validationSchema}
-                onSubmit={handleUpdate}
+                onSubmit={handleSubmit}
               >
-                {({ handleSubmit, resetForm }) => (
-                  <Form onSubmit={handleSubmit} className="flex flex-col gap-6">
-                    {formFields.map((field, i) => (
-                      <div key={i} className="flex flex-col gap-1">
-                        <label className="text-sm capitalize font-medium text-gray-700">
-                          {field.label} *
-                        </label>
-                        <Field
-                          name={field.name}
-                          type={field.type}
-                          placeholder={`Enter ${field.label.toLowerCase()}`}
-                          className="border border-gray-300 px-4 py-2 rounded-md outline-0 focus:border-red-500 focus:ring-1 focus:ring-red-500"
-                        />
-                        <ErrorMessage
-                          name={field.name}
-                          component="div"
-                          className="text-red-500 text-sm"
-                        />
-                      </div>
-                    ))}
+                {({ handleSubmit }) => (
+                  <Form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+                    <Field
+                      name="title"
+                      type="text"
+                      placeholder="Title"
+                      className="border border-gray-300 px-4 py-2 rounded-md outline-0 focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                    />
+                    <ErrorMessage
+                      name="title"
+                      component="div"
+                      className="text-red-500 text-sm"
+                    />
 
-                    <div className="flex flex-col gap-1">
-                      <label className="text-sm font-medium text-gray-700">
-                        Description *
-                      </label>
-                      <Field
-                        as="textarea"
-                        name="description"
-                        placeholder="Enter description"
-                        rows={4}
-                        className="border border-gray-300 px-4 py-2 rounded-md outline-0 resize-vertical focus:border-red-500 focus:ring-1 focus:ring-red-500"
-                      />
-                      <ErrorMessage
-                        name="description"
-                        component="div"
-                        className="text-red-500 text-sm"
-                      />
-                    </div>
+                    <Field
+                      name="subtitle"
+                      type="text"
+                      placeholder="Subtitle"
+                      className="border border-gray-300 px-4 py-2 rounded-md outline-0 focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                    />
+                    <ErrorMessage
+                      name="subtitle"
+                      component="div"
+                      className="text-red-500 text-sm"
+                    />
 
-                    <div className="flex gap-3">
+                    <Field
+                      as="textarea"
+                      name="description"
+                      placeholder="Description"
+                      rows={3}
+                      className="border border-gray-300 px-4 py-2 rounded-md outline-0 resize-vertical focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                    />
+                    <ErrorMessage
+                      name="description"
+                      component="div"
+                      className="text-red-500 text-sm"
+                    />
+
+                    {/* Form buttons */}
+                    <div className="flex gap-3 pt-2">
                       <button
                         type="submit"
-                        disabled={patchLoading}
-                        className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
+                        disabled={patchLoading || postLoading}
+                        className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                       >
-                        {patchLoading ? "Updating..." : "Save Changes"}
+                        {patchLoading || postLoading
+                          ? "Saving..."
+                          : ceoItem
+                          ? "Update"
+                          : "Create"}
                       </button>
-
                       <button
                         type="button"
-                        onClick={() => {
-                          setShowUpdateForm(false);
-                          resetForm();
-                        }}
-                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full"
+                        onClick={() => setShowForm(false)}
+                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
                       >
                         Cancel
                       </button>
@@ -148,27 +168,6 @@ export default function AboutUsCeoSays() {
                   </Form>
                 )}
               </Formik>
-            ) : (
-              // DISPLAY CONTENT WITH BUTTON AT BOTTOM LEFT
-              <div className="bg-gray-50 rounded-lg p-6 border border-gray-200 flex flex-col gap-4">
-                <h4 className="text-lg font-semibold text-gray-800">
-                  {ceoSaysItem.title}
-                </h4>
-                <p className="text-sm text-gray-600 font-medium">
-                  {ceoSaysItem.subtitle}
-                </p>
-                <p className="text-gray-700 mt-1 line-clamp-2">
-                  {ceoSaysItem.description}
-                </p>
-                <div className="mt-4">
-                  <button
-                    onClick={() => setShowUpdateForm(true)}
-                    className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
-                  >
-                    Update CEO Message
-                  </button>
-                </div>
-              </div>
             )}
           </div>
         </div>
