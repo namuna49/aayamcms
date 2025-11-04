@@ -19,10 +19,9 @@ const validationSchema = Yup.object({
     .min(10, "Description must be at least 10 characters"),
 });
 
-// 🧩 Helper Component for Truncated Description
+// Helper Component for Truncated Description
 function TruncatedDescription({ text }) {
   const [expanded, setExpanded] = useState(false);
-
   return (
     <div className="mt-1">
       <p
@@ -46,8 +45,7 @@ function TruncatedDescription({ text }) {
 
 export default function OurPartners() {
   const { data, loading, error, refetch } = useGetData("ourpartners");
-  const { patch: patchData, load: patchLoading } = usePatchData();
-
+  const { patchData, load: patchLoading } = usePatchData();
   const [showUpdateForm, setShowUpdateForm] = useState(false);
 
   if (loading) return <p>Loading...</p>;
@@ -56,18 +54,24 @@ export default function OurPartners() {
   const partnersItem = data && data.length > 0 ? data[0] : null;
 
   const handleUpdate = async (values, { resetForm }) => {
-    try {
-      if (!partnersItem) {
-        toast.error("No partners data found to update!");
-        return;
-      }
+    if (!partnersItem) {
+      toast.error("No partners data found to update!");
+      return;
+    }
 
-      await patchData("ourpartners", partnersItem.id, values, () => {
-        toast.success("Updated successfully!");
-        setShowUpdateForm(false);
-        refetch();
-        resetForm();
-      });
+    try {
+      const payload = {
+        subtitle: values.subtitle,
+        title: values.title,
+        description: values.description,
+      };
+
+      await patchData(`ourpartners/${partnersItem.id}`, payload);
+
+      toast.success("Updated successfully!");
+      setShowUpdateForm(false);
+      refetch();
+      resetForm();
     } catch (err) {
       console.error("Update error:", err);
       toast.error("Update failed!");
@@ -172,7 +176,6 @@ export default function OurPartners() {
                 )}
               </Formik>
             ) : (
-              // DISPLAY CURRENT DATA
               <div className="space-y-6">
                 <div className="bg-gray-50 rounded-lg p-6 border border-gray-200">
                   <div className="space-y-4">

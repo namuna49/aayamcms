@@ -23,7 +23,7 @@ const validationSchema = Yup.object({
 
 export default function TopPrograms() {
   const { data, loading, error, refetch } = useGetData("topprograms");
-  const { patch: patchData, load: patchLoading } = usePatchData();
+  const { patchData, load: patchLoading } = usePatchData();
 
   const [showUpdateForm, setShowUpdateForm] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -63,19 +63,27 @@ export default function TopPrograms() {
   };
 
   const handleUpdate = async (values, { resetForm }) => {
-    try {
-      if (!topProgramsItem) {
-        toast.error("No top programs data found to update!");
-        return;
-      }
+    if (!topProgramsItem) {
+      toast.error("No top programs data found to update!");
+      return;
+    }
 
-      await patchData("topprograms", topProgramsItem.id, values, () => {
-        toast.success("Updated successfully!");
-        setShowUpdateForm(false);
-        refetch();
-        resetForm();
-      });
-    } catch {
+    try {
+      const payload = {
+        title: values.title,
+        subtitle: values.subtitle,
+        description: values.description,
+        imageid: values.imageid,
+      };
+
+      await patchData(`topprograms/${topProgramsItem.id}`, payload);
+
+      toast.success("Updated successfully!");
+      setShowUpdateForm(false);
+      refetch();
+      resetForm();
+    } catch (err) {
+      console.error("Update error:", err);
       toast.error("Update failed!");
     }
   };
@@ -122,10 +130,7 @@ export default function TopPrograms() {
                 onSubmit={handleUpdate}
               >
                 {({ handleSubmit, setFieldValue, values, resetForm }) => (
-                  <Form
-                    onSubmit={handleSubmit}
-                    className="flex flex-col gap-6 transition-all duration-300"
-                  >
+                  <Form className="flex flex-col gap-6" onSubmit={handleSubmit}>
                     {/* IMAGE SECTION */}
                     <div className="flex flex-col gap-1">
                       <label className="text-sm font-medium text-gray-700">
@@ -209,7 +214,7 @@ export default function TopPrograms() {
 
                     {/* Action Buttons */}
                     <div className="flex gap-3 pt-2">
-                      {!showUpdateForm && (
+                      {!showUpdateForm ? (
                         <button
                           type="button"
                           onClick={() => setShowUpdateForm(true)}
@@ -217,8 +222,7 @@ export default function TopPrograms() {
                         >
                           Update Top Programs
                         </button>
-                      )}
-                      {showUpdateForm && (
+                      ) : (
                         <>
                           <button
                             type="submit"

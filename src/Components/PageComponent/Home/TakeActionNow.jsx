@@ -25,7 +25,7 @@ const validationSchema = Yup.object({
 export default function TakeActionNow() {
   const editor = useRef(null);
   const { data, loading, error, refetch } = useGetData("takeactionnow");
-  const { patch: patchData, load: patchLoading } = usePatchData();
+  const { patch, load: patchLoading } = usePatchData(); // Changed from patchData to patch
   const [showUpdateForm, setShowUpdateForm] = useState(false);
 
   if (loading) return <p>Loading...</p>;
@@ -39,7 +39,7 @@ export default function TakeActionNow() {
       return;
     }
     try {
-      await patchData("takeactionnow", takeActionItem.id, values, () => {
+      await patch("takeactionnow", takeActionItem.id, values, () => {
         toast.success("Updated successfully!");
         setShowUpdateForm(false);
         refetch();

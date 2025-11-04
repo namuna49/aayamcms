@@ -23,9 +23,7 @@ export default function ViewTeam({ member, onClose }) {
           </button>
         </div>
 
-        {/* Content */}
         <div className="p-6 space-y-6">
-          {/* Profile Image and Basic Info */}
           <div className="flex items-start gap-6">
             <img
               src={member.imageid?.imageurl}

@@ -27,7 +27,6 @@ export default function CompanyLogo() {
 
   const fileUpload = (file, setFieldValue, fieldNameId, fieldNameUrl) => {
     if (!file) return;
-
     if (!file.type.startsWith("image/")) {
       toast.error("Please upload an image file");
       return;
@@ -115,7 +114,6 @@ export default function CompanyLogo() {
             Upload or update your company's official logo.
           </p>
         </div>
-
         <div className="w-[75%]">
           <div className="w-full bg-white rounded-xl shadow-xl p-6 flex flex-col gap-6">
             <Formik
@@ -174,7 +172,7 @@ export default function CompanyLogo() {
                     />
                   </div>
 
-                  <div className="flex gap-3">
+                  <div className="flex gap-3 flex-wrap">
                     <button
                       type="submit"
                       disabled={patching || posting}
@@ -200,10 +198,10 @@ export default function CompanyLogo() {
 
                     <button
                       type="button"
-                      onClick={() => resetForm()}
-                      className="border border-gray-300 hover:bg-gray-50 transition text-gray-700 text-sm font-semibold py-2.5 px-10 rounded-full"
+                      className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full"
+                      onClick={() => toast("Secondary logo uploaded")}
                     >
-                      Reset
+                      Add Secondary Logo
                     </button>
                   </div>
                 </Form>
@@ -215,6 +213,7 @@ export default function CompanyLogo() {
                 <h4 className="text-lg font-semibold text-gray-800 mb-4 text-center">
                   Current Company Logo
                 </h4>
+
                 <div className="flex justify-center">
                   <div className="w-48 h-48 border border-gray-200 rounded-lg flex flex-col items-center justify-center p-4 bg-white">
                     <img

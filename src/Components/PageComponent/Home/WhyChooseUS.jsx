@@ -19,7 +19,7 @@ const schema = Yup.object().shape({
 export default function WhyChooseUs() {
   const editor = useRef(null);
   const { data, loading, error, refetch } = useGetData("whychooseus");
-  const { patch: patchData, load: patchLoading } = usePatchData();
+  const { patchData, load: patchLoading } = usePatchData();
   const [showUpdateForm, setShowUpdateForm] = useState(false);
 
   if (loading) return <p>Loading...</p>;
@@ -28,18 +28,39 @@ export default function WhyChooseUs() {
   const whyChooseUsItem = data && data.length > 0 ? data[0] : null;
 
   const handleUpdate = async (values, { resetForm }) => {
+    if (!whyChooseUsItem) {
+      toast.error("No data found to update!");
+      return;
+    }
+
     try {
-      if (!whyChooseUsItem) {
-        toast.error("No data found to update!");
-        return;
+      let payload;
+
+      // If the image is a File object, send as FormData
+      if (values.imageid instanceof File) {
+        payload = new FormData();
+        payload.append("title", values.title);
+        payload.append("description", values.description);
+        payload.append("imageid", values.imageid);
+        values.options.forEach((opt, idx) =>
+          payload.append(`options[${idx}]`, opt)
+        );
+      } else {
+        // Normal JSON payload if image is unchanged
+        payload = {
+          title: values.title,
+          description: values.description,
+          imageid: values.imageid,
+          options: values.options,
+        };
       }
 
-      await patchData("whychooseus", whyChooseUsItem.id, values, () => {
-        toast.success("Updated successfully!");
-        setShowUpdateForm(false);
-        refetch();
-        resetForm();
-      });
+      await patchData(`whychooseus/${whyChooseUsItem.id}`, payload);
+
+      toast.success("Updated successfully!");
+      setShowUpdateForm(false);
+      refetch();
+      resetForm();
     } catch (err) {
       console.error("Update error:", err);
       toast.error("Update failed!");
@@ -83,10 +104,7 @@ export default function WhyChooseUs() {
                 onSubmit={handleUpdate}
               >
                 {({ values, setFieldValue, handleSubmit, resetForm }) => (
-                  <Form
-                    onSubmit={handleSubmit}
-                    className="flex flex-col gap-6 transition-all duration-300"
-                  >
+                  <Form className="flex flex-col gap-6 transition-all duration-300">
                     {/* IMAGE SECTION */}
                     <div className="flex flex-col gap-1">
                       <label className="text-sm font-medium text-gray-700">
@@ -134,7 +152,7 @@ export default function WhyChooseUs() {
                       />
                     </div>
 
-                    {/* SHOW/ HIDE OTHER FORM PART */}
+                    {/* SHOW/HIDE OTHER FORM PART */}
                     {showUpdateForm && (
                       <>
                         {/* Title */}

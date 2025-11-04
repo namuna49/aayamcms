@@ -1,13 +1,6 @@
 import React from "react";
-import {
-  MdPerson,
-  MdEmail,
-  MdSubject,
-  MdMessage,
-  MdCalendarToday,
-  MdReply,
-  MdDelete,
-} from "react-icons/md";
+import { MdReply, MdDelete } from "react-icons/md";
+import { Mail, Calendar, User } from "lucide-react";
 
 export default function InqueryView({ inquiry, onBack, onDelete, deleting }) {
   const handleReply = (email) => {
@@ -26,65 +19,59 @@ export default function InqueryView({ inquiry, onBack, onDelete, deleting }) {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between border-b border-gray-200 pb-4">
-        <h3 className="text-xl font-bold text-gray-800">Inquiry Details</h3>
+    <div className="space-y-8 animate-fadeIn">
+      {/* Header */}
+      <div className="flex items-center justify-between border-b pb-4">
+        <h3 className="text-2xl font-semibold text-gray-800">
+          Inquiry Details
+        </h3>
         <button
           onClick={onBack}
-          className="bg-gray-500 hover:bg-gray-600 transition text-white text-sm font-semibold py-2 px-4 rounded-lg"
+          className="text-sm font-medium bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition"
         >
-          Back to Table
+          Back
         </button>
       </div>
 
-      <div className="bg-gray-50 rounded-lg border border-gray-200 p-6 space-y-6">
-        {/* Header with Name and Email */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-3">
-              <MdPerson className="text-blue-600" size={24} />
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Name
-                </label>
-                <h4 className="text-2xl font-bold text-gray-800">
-                  {inquiry.name}
-                </h4>
+      {/* Main Content */}
+      <div className="bg-white shadow-sm border border-gray-200 rounded-2xl p-8 space-y-8">
+        {/* User Info */}
+        <div className="flex flex-col md:flex-row md:justify-between gap-6">
+          <div className="space-y-4">
+            <div>
+              <div className="flex items-center gap-2 text-gray-500 text-sm">
+                <User size={16} />
+                <span>Name</span>
               </div>
+              <h2 className="text-2xl font-semibold text-gray-900">
+                {inquiry.name}
+              </h2>
             </div>
-            <div className="flex items-center gap-3">
-              <MdEmail className="text-blue-600" size={20} />
-              <div>
-                <label className="text-sm font-medium text-gray-500">
-                  Email
-                </label>
-                <a
-                  href={`mailto:${inquiry.email}`}
-                  className="text-lg text-gray-700 hover:text-blue-600 transition-colors"
-                >
-                  {inquiry.email}
-                </a>
+
+            <div>
+              <div className="flex items-center gap-2 text-gray-500 text-sm">
+                <Mail size={16} />
+                <span>Email</span>
               </div>
+              <a
+                href={`mailto:${inquiry.email}`}
+                className="text-lg text-blue-600 font-medium hover:underline"
+              >
+                {inquiry.email}
+              </a>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-gray-500">
-            <MdCalendarToday size={16} />
-            <span className="text-sm">
-              {formatDate(inquiry.createdAt || inquiry.updatedAt)}
-            </span>
+          <div className="flex items-center gap-2 text-gray-500 text-sm">
+            <Calendar size={16} />
+            <span>{formatDate(inquiry.createdAt || inquiry.updatedAt)}</span>
           </div>
         </div>
 
         {/* Subject */}
         <div>
-          <div className="flex items-center gap-2 mb-3">
-            <MdSubject className="text-blue-600" size={20} />
-            <label className="text-lg font-semibold text-gray-700">
-              Subject
-            </label>
-          </div>
-          <div className="bg-white border border-gray-200 rounded-md p-4 ml-2">
+          <h4 className="text-sm font-semibold text-gray-500 mb-1">Subject</h4>
+          <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
             <p className="text-gray-800 font-medium text-lg">
               {inquiry.subject}
             </p>
@@ -93,35 +80,30 @@ export default function InqueryView({ inquiry, onBack, onDelete, deleting }) {
 
         {/* Message */}
         <div>
-          <div className="flex items-center gap-2 mb-3">
-            <MdMessage className="text-blue-600" size={20} />
-            <label className="text-lg font-semibold text-gray-700">
-              Message
-            </label>
-          </div>
-          <div className="bg-white border border-gray-200 rounded-md p-4 ml-2">
-            <p className="text-gray-700 leading-relaxed whitespace-pre-wrap text-lg">
+          <h4 className="text-sm font-semibold text-gray-500 mb-1">Message</h4>
+          <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+            <p className="text-gray-700 leading-relaxed whitespace-pre-wrap text-[15px]">
               {inquiry.message}
             </p>
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex gap-3 pt-4 border-t border-gray-200">
+        {/* Actions */}
+        <div className="flex flex-wrap gap-3 pt-4 border-t border-gray-100">
           <button
             onClick={() => handleReply(inquiry.email)}
-            className="flex items-center gap-2 bg-green-600 hover:bg-green-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-lg"
+            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-lg shadow-sm"
           >
-            <MdReply size={16} />
+            <MdReply size={18} />
             Reply via Email
           </button>
 
           <button
             onClick={() => onDelete(inquiry.id)}
             disabled={deleting}
-            className="flex items-center gap-2 bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-lg disabled:bg-gray-400"
+            className="flex items-center gap-2 bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-lg disabled:bg-gray-400 shadow-sm"
           >
-            <MdDelete size={16} />
+            <MdDelete size={18} />
             {deleting ? "Deleting..." : "Delete Inquiry"}
           </button>
         </div>

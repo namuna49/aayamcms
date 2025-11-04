@@ -19,8 +19,8 @@ const schema = Yup.object().shape({
 export default function HeroSection() {
   const editor = useRef(null);
   const { data, loading, error, refetch } = useGetData("herosection");
-  const { patch: patchData, load: patchLoading } = usePatchData();
-  const { post: postData, load: postLoading } = usePostData();
+  const { patchData, load: patchLoading } = usePatchData();
+  const { postData, load: postLoading } = usePostData();
   const [showUpdateForm, setShowUpdateForm] = useState(false);
 
   if (loading) return <p>Loading...</p>;
@@ -38,39 +38,46 @@ export default function HeroSection() {
 
     try {
       if (heroItem) {
-        await patchData("herosection", heroItem.id, payload, () => {
-          toast.success("Hero section updated!");
-          setShowUpdateForm(false);
-          refetch();
-          resetForm();
-        });
+        await patchData(`herosection/${heroItem.id}`, payload);
+        toast.success("Hero section updated!");
       } else {
-        await postData("herosection", payload, () => {
-          toast.success("Hero section added!");
-          setShowUpdateForm(false);
-          refetch();
-          resetForm();
-        });
+        await postData("herosection", payload);
+        toast.success("Hero section added!");
       }
+
+      setShowUpdateForm(false);
+      refetch();
+      resetForm();
     } catch (err) {
       console.error(err);
       toast.error("Update failed!");
     }
   };
 
-  const handleFileUpload = (file, setFieldValue) => {
+  const handleFileUpload = async (file, setFieldValue) => {
     if (!file) return;
     const formData = new FormData();
-    formData.append("images", file);
+    formData.append("image", file);
 
-    axios
-      .post("https://sitebackend.aayamglobal.com/fileupload/", formData)
-      .then((res) => {
-        const uploaded = res.data.fileupload;
-        setFieldValue("imageid", uploaded?.id || "");
-        setFieldValue("imageUrl", uploaded?.imageurl || "");
-      })
-      .catch(() => toast.error("Image upload failed"));
+    try {
+      const res = await axios.post(
+        "https://sitebackend.aayamglobal.com/fileupload",
+        formData,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        }
+      );
+
+      const uploaded = res.data; // Make sure backend returns { id, imageurl }
+      setFieldValue("imageid", uploaded?.id || "");
+      setFieldValue("imageUrl", uploaded?.imageurl || "");
+      toast.success("Image uploaded successfully!");
+    } catch (err) {
+      console.error("Image upload failed:", err);
+      toast.error("Image upload failed!");
+    }
   };
 
   return (

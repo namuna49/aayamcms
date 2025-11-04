@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useRef, useState } from "react";
 import { Field, Form, Formik, ErrorMessage } from "formik";
 import * as Yup from "yup";
@@ -25,7 +27,6 @@ const validationSchema = Yup.object({
 // ✅ Helper component for truncated description
 function TruncatedDescription({ htmlContent }) {
   const [expanded, setExpanded] = useState(false);
-
   return (
     <div className="mt-1">
       <div
@@ -34,7 +35,6 @@ function TruncatedDescription({ htmlContent }) {
         }`}
         dangerouslySetInnerHTML={{ __html: htmlContent }}
       />
-
       <button
         onClick={() => setExpanded(!expanded)}
         className="text-red-600 text-sm font-medium mt-2 focus:outline-none"
@@ -49,7 +49,7 @@ export default function MileStone() {
   const editor = useRef(null);
   const { data, loading, error, refetch } = useGetData("aboutusmilestone");
   const { post, load: postLoading } = usePostData();
-  const { patch: patchData, load: patchLoading } = usePatchData();
+  const { patchData, load: patchLoading } = usePatchData();
   const { deleteData, loading: deleteLoading } = useDeleteData();
 
   const [showForm, setShowForm] = useState(false);
@@ -60,9 +60,9 @@ export default function MileStone() {
 
   const milestoneItem = data && data.length > 0 ? data[0] : null;
 
+  // ✅ Create Milestone
   const handleCreate = async (values, { resetForm }) => {
     try {
-      console.log("Creating milestone:", values);
       await post("aboutusmilestone", values);
       toast.success("Milestone created successfully!");
       setShowForm(false);
@@ -75,6 +75,7 @@ export default function MileStone() {
     }
   };
 
+  // ✅ Update Milestone (fixed)
   const handleUpdate = async (values, { resetForm }) => {
     try {
       if (!milestoneItem) {
@@ -85,7 +86,8 @@ export default function MileStone() {
       console.log("Updating milestone:", values);
       console.log("Milestone ID:", milestoneItem.id);
 
-      await patchData("aboutusmilestone", milestoneItem.id, values, () => {
+      // 🔥 Corrected patch route
+      await patchData(`aboutusmilestone/${milestoneItem.id}`, values, () => {
         toast.success("Updated successfully!");
         setShowForm(false);
         setIsCreating(false);
@@ -98,6 +100,7 @@ export default function MileStone() {
     }
   };
 
+  // ✅ Delete Milestone
   const handleDelete = async () => {
     try {
       if (!milestoneItem) {
@@ -106,7 +109,6 @@ export default function MileStone() {
       }
 
       if (window.confirm("Are you sure you want to delete this milestone?")) {
-        console.log("Deleting milestone ID:", milestoneItem.id);
         await deleteData(`aboutusmilestone/${milestoneItem.id}`);
         toast.success("Deleted successfully!");
         setShowForm(false);
@@ -191,7 +193,7 @@ export default function MileStone() {
                       <button
                         type="submit"
                         disabled={patchLoading || postLoading}
-                        className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
+                        className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-3 px-10 rounded-full disabled:bg-gray-400 disabled:cursor-not-allowed"
                       >
                         {patchLoading || postLoading
                           ? "Saving..."
@@ -207,7 +209,7 @@ export default function MileStone() {
                           setIsCreating(false);
                           resetForm();
                         }}
-                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-3 px-10 rounded-full"
                       >
                         Cancel
                       </button>
@@ -243,7 +245,6 @@ export default function MileStone() {
                           <label className="text-sm font-medium text-gray-500">
                             Description
                           </label>
-                          {/* ✅ Truncated Description here */}
                           <TruncatedDescription
                             htmlContent={milestoneItem.description}
                           />
@@ -254,7 +255,7 @@ export default function MileStone() {
                     <div className="flex gap-3 pt-4">
                       <button
                         onClick={() => setShowForm(true)}
-                        className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                        className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-3 px-10 rounded-full"
                       >
                         Update Milestone
                       </button>
@@ -262,7 +263,7 @@ export default function MileStone() {
                       <button
                         onClick={handleDelete}
                         disabled={deleteLoading}
-                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full disabled:bg-gray-300 disabled:cursor-not-allowed"
+                        className="bg-gray-400 hover:bg-gray-500 transition text-white text-sm font-semibold py-3 px-10 rounded-full disabled:bg-gray-300 disabled:cursor-not-allowed"
                       >
                         {deleteLoading ? "Deleting..." : "Delete Milestone"}
                       </button>
@@ -281,7 +282,7 @@ export default function MileStone() {
                           setShowForm(true);
                           setIsCreating(true);
                         }}
-                        className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-2.5 px-6 rounded-full"
+                        className="bg-red-600 hover:bg-red-700 transition text-white text-sm font-semibold py-3 px-10 rounded-full"
                       >
                         Create Milestone
                       </button>

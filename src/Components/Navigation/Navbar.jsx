@@ -26,9 +26,6 @@ function Navbar() {
                 <p className="text-xs text-gray-500">info@aayamglobal.com</p>
               </div>
 
-              <button className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-red-50 hover:text-red-700 transition-colors duration-200">
-                Change Password
-              </button>
               <div className="border-t border-gray-100 mt-1">
                 <button className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors duration-200">
                   Logout

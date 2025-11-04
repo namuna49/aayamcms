@@ -20,14 +20,12 @@ const schema = Yup.object().shape({
   blogdate: Yup.string().required("Publish date is required"),
   categoryStatusid: Yup.number().required("Category is required"),
 });
-
 const categoryOptions = [
   { id: 1, status: "Kitchen Arts" },
   { id: 2, status: "Field Visit" },
   { id: 3, status: "Housekeeping" },
   { id: 4, status: "General Accounting" },
 ];
-
 export default function EditBlog() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -43,16 +41,13 @@ export default function EditBlog() {
   const [selectedImageId, setSelectedImageId] = useState(null);
   const [uploadingNewImage, setUploadingNewImage] = useState(false);
 
-  // Get available images from fileupload endpoint
   const availableImages =
     imagesData && Array.isArray(imagesData) ? imagesData : [];
 
-  // Find the selected image object for preview
   const selectedImage = availableImages.find(
     (img) => img.id === selectedImageId
   );
 
-  // Set initial selected image when blog data loads
   useEffect(() => {
     if (data && data.blogimageid) {
       setSelectedImageId(data.blogimageid.id);
@@ -67,7 +62,7 @@ export default function EditBlog() {
         blogname: values.blogname,
         blogdate: values.blogdate,
         categoryStatusid: values.categoryStatusid,
-        blogimageid: selectedImageId || null, // Send only the ID number
+        blogimageid: selectedImageId || null,
       };
 
       console.log("Updating blog with payload:", payload);

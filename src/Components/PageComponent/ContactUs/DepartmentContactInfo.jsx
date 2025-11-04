@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ErrorMessage, Field, Form, Formik } from "formik";
+import { ErrorMessage, Field, Form, Formik, FieldArray } from "formik";
 import * as yup from "yup";
 import toast from "react-hot-toast";
 import useGetData from "../../../lib/GetDatas";
@@ -7,6 +7,13 @@ import usePatchData from "../../../lib/PatchData";
 import usePostData from "../../../lib/PostData";
 import useDeleteData from "../../../lib/DeleteData";
 import { MdDelete, MdEdit } from "react-icons/md";
+import {
+  FaFacebook,
+  FaInstagram,
+  FaLinkedin,
+  FaTwitter,
+  FaGlobe,
+} from "react-icons/fa";
 
 const schema = yup.object().shape({
   title: yup.string().required("Title is required"),
@@ -19,7 +26,18 @@ const schema = yup.object().shape({
     .email("Invalid email format")
     .required("Email is required"),
   dayandtime: yup.string().required("Day and time is required"),
-  socialmedia: yup.string().required("Social media is required"),
+  socialmedia: yup
+    .array()
+    .of(
+      yup.object().shape({
+        platform: yup.string().required("Platform is required"),
+        url: yup
+          .string()
+          .url("Please enter a valid URL")
+          .required("Social media URL is required"),
+      })
+    )
+    .min(1, "At least one social media link is required"),
 });
 
 export default function DepartmentContactInfo() {
@@ -38,16 +56,13 @@ export default function DepartmentContactInfo() {
   const handleSubmit = async (values, { resetForm }) => {
     try {
       if (editItem) {
-        // Update existing
         await patchData(`departmentcontact/${editItem.id}`, values);
         toast.success("Updated successfully!");
         setEditItem(null);
       } else {
-        // Create new
         await post("departmentcontact", values);
         toast.success("Created successfully!");
       }
-
       setShowForm(false);
       resetForm();
       refetch();
@@ -59,7 +74,6 @@ export default function DepartmentContactInfo() {
 
   const handleDelete = async (id) => {
     if (!confirm("Are you sure you want to delete this contact?")) return;
-
     try {
       await deleteData(`departmentcontact/${id}`);
       toast.success("Deleted successfully!");
@@ -89,29 +103,19 @@ export default function DepartmentContactInfo() {
   };
 
   const formFields = [
-    {
-      name: "title",
-      label: "Title",
-      type: "text",
-      placeholder: "Enter title (e.g., Contact Us)",
-    },
+    { name: "title", label: "Title", type: "text", placeholder: "Enter title" },
     {
       name: "subtitle",
       label: "Subtitle",
       type: "text",
-      placeholder: "Enter subtitle (e.g., Get in Touch)",
+      placeholder: "Enter subtitle",
     },
-    {
-      name: "name",
-      label: "Name",
-      type: "text",
-      placeholder: "Enter contact person name",
-    },
+    { name: "name", label: "Name", type: "text", placeholder: "Enter name" },
     {
       name: "position",
       label: "Position",
       type: "text",
-      placeholder: "Enter position (e.g., Department Head)",
+      placeholder: "Enter position",
     },
     {
       name: "contactnumber",
@@ -123,19 +127,13 @@ export default function DepartmentContactInfo() {
       name: "email",
       label: "Email",
       type: "email",
-      placeholder: "Enter email address",
+      placeholder: "Enter email",
     },
     {
       name: "dayandtime",
       label: "Day and Time",
       type: "text",
-      placeholder: "Enter availability (e.g., Mon-Fri, 9AM-5PM)",
-    },
-    {
-      name: "socialmedia",
-      label: "Social Media",
-      type: "text",
-      placeholder: "Enter social media links",
+      placeholder: "e.g., Mon-Fri, 9AM-5PM",
     },
   ];
 
@@ -147,7 +145,48 @@ export default function DepartmentContactInfo() {
     contactnumber: editItem?.contactnumber || "",
     email: editItem?.email || "",
     dayandtime: editItem?.dayandtime || "",
-    socialmedia: editItem?.socialmedia || "",
+    socialmedia:
+      Array.isArray(editItem?.socialmedia) && editItem.socialmedia.length > 0
+        ? editItem.socialmedia
+        : (() => {
+            try {
+              const parsed =
+                typeof editItem?.socialmedia === "string"
+                  ? JSON.parse(editItem.socialmedia)
+                  : [];
+              return Array.isArray(parsed) && parsed.length > 0
+                ? parsed
+                : [{ platform: "", url: "" }];
+            } catch {
+              return [{ platform: "", url: "" }];
+            }
+          })(),
+  };
+
+  const getPlatformIcon = (platform) => {
+    switch (platform?.toLowerCase()) {
+      case "facebook":
+        return <FaFacebook className="text-blue-600" />;
+      case "instagram":
+        return <FaInstagram className="text-pink-500" />;
+      case "linkedin":
+        return <FaLinkedin className="text-blue-700" />;
+      case "twitter":
+        return <FaTwitter className="text-sky-500" />;
+      default:
+        return <FaGlobe className="text-gray-500" />;
+    }
+  };
+
+  const parseSocialMedia = (sm) => {
+    if (!sm) return [];
+    if (Array.isArray(sm)) return sm;
+    try {
+      const parsed = JSON.parse(sm);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
   };
 
   return (
@@ -158,8 +197,7 @@ export default function DepartmentContactInfo() {
             Department Contact Info
           </h3>
           <p className="text-sm text-gray-600">
-            Manage department contact information including title, subtitle,
-            contact details, and availability.
+            Manage department contact details and social media links with icons.
           </p>
         </div>
 
@@ -177,7 +215,7 @@ export default function DepartmentContactInfo() {
                   validationSchema={schema}
                   onSubmit={handleSubmit}
                 >
-                  {({ handleSubmit }) => (
+                  {({ values, handleSubmit }) => (
                     <Form
                       onSubmit={handleSubmit}
                       className="flex flex-col gap-6"
@@ -185,7 +223,7 @@ export default function DepartmentContactInfo() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {formFields.map((field, i) => (
                           <div key={i} className="flex flex-col gap-1">
-                            <label className="text-sm capitalize font-medium text-gray-700">
+                            <label className="text-sm font-medium text-gray-700">
                               {field.label} *
                             </label>
                             <Field
@@ -203,6 +241,60 @@ export default function DepartmentContactInfo() {
                         ))}
                       </div>
 
+                      {/* Social Media FieldArray */}
+                      <div>
+                        <label className="text-sm font-medium text-gray-700 mb-2 block">
+                          Social Media Links *
+                        </label>
+                        <FieldArray name="socialmedia">
+                          {({ push, remove }) => (
+                            <div className="flex flex-col gap-4">
+                              {values.socialmedia.map((link, index) => (
+                                <div
+                                  key={index}
+                                  className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center"
+                                >
+                                  <div>
+                                    <Field
+                                      name={`socialmedia.${index}.platform`}
+                                      placeholder="Platform (e.g., Facebook)"
+                                      className="border border-gray-300 px-4 py-2 rounded-md outline-0 focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-colors w-full"
+                                    />
+                                    <ErrorMessage
+                                      name={`socialmedia.${index}.platform`}
+                                      component="div"
+                                      className="text-red-500 text-sm mt-1"
+                                    />
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <Field
+                                      name={`socialmedia.${index}.url`}
+                                      placeholder="URL (e.g., https://facebook.com/yourpage)"
+                                      className="border border-gray-300 px-4 py-2 rounded-md outline-0 focus:border-red-500 focus:ring-1 focus:ring-red-500 transition-colors flex-1"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => remove(index)}
+                                      className="p-2 text-red-600 hover:bg-red-100 rounded-full"
+                                      title="Remove link"
+                                    >
+                                      <MdDelete size={18} />
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() => push({ platform: "", url: "" })}
+                                className="mt-2 text-sm text-red-600 font-medium hover:underline self-start"
+                              >
+                                + Add another link
+                              </button>
+                            </div>
+                          )}
+                        </FieldArray>
+                      </div>
+
                       <div className="flex gap-3 pt-4">
                         <button
                           type="submit"
@@ -215,7 +307,6 @@ export default function DepartmentContactInfo() {
                             ? "Update Contact"
                             : "Create Contact"}
                         </button>
-
                         <button
                           type="button"
                           onClick={handleCancel}
@@ -248,14 +339,15 @@ export default function DepartmentContactInfo() {
 
               {data && data.length > 0 ? (
                 <div className="grid gap-4">
-                  {data.map((item) => (
-                    <div
-                      key={item.id}
-                      className="bg-gray-50 rounded-lg p-6 border border-gray-200 hover:border-gray-300 transition-colors"
-                    >
-                      <div className="flex justify-between items-start">
-                        <div className="space-y-4 flex-1">
-                          <div className="flex items-center gap-4">
+                  {data.map((item) => {
+                    const socialLinks = parseSocialMedia(item.socialmedia);
+                    return (
+                      <div
+                        key={item.id}
+                        className="bg-gray-50 rounded-lg p-6 border border-gray-200 hover:border-gray-300 transition-colors"
+                      >
+                        <div className="flex justify-between items-start">
+                          <div className="space-y-4 flex-1">
                             <div>
                               <h5 className="text-lg font-bold text-gray-800">
                                 {item.title}
@@ -264,75 +356,86 @@ export default function DepartmentContactInfo() {
                                 {item.subtitle}
                               </p>
                             </div>
-                          </div>
 
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            <div>
-                              <label className="text-sm font-medium text-gray-500">
-                                Contact Person
-                              </label>
-                              <p className="text-gray-700 font-medium mt-1">
-                                {item.name}
-                              </p>
-                              <p className="text-gray-600 text-sm">
-                                {item.position}
-                              </p>
-                            </div>
-
-                            <div>
-                              <label className="text-sm font-medium text-gray-500">
-                                Contact Details
-                              </label>
-                              <p className="text-gray-700 mt-1">
-                                {item.contactnumber}
-                              </p>
-                              <p className="text-blue-600 text-sm">
-                                {item.email}
-                              </p>
-                            </div>
-
-                            <div>
-                              <label className="text-sm font-medium text-gray-500">
-                                Availability
-                              </label>
-                              <p className="text-gray-700 mt-1">
-                                {item.dayandtime}
-                              </p>
-                            </div>
-
-                            {item.socialmedia && (
-                              <div className="md:col-span-2 lg:col-span-3">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                              <div>
                                 <label className="text-sm font-medium text-gray-500">
-                                  Social Media
+                                  Contact Person
                                 </label>
-                                <p className="text-gray-700 mt-1 break-words">
-                                  {item.socialmedia}
+                                <p className="text-gray-700 font-medium mt-1">
+                                  {item.name}
+                                </p>
+                                <p className="text-gray-600 text-sm">
+                                  {item.position}
                                 </p>
                               </div>
-                            )}
+
+                              <div>
+                                <label className="text-sm font-medium text-gray-500">
+                                  Contact Details
+                                </label>
+                                <p className="text-gray-700 mt-1">
+                                  {item.contactnumber}
+                                </p>
+                                <p className="text-blue-600 text-sm">
+                                  {item.email}
+                                </p>
+                              </div>
+
+                              <div>
+                                <label className="text-sm font-medium text-gray-500">
+                                  Availability
+                                </label>
+                                <p className="text-gray-700 mt-1">
+                                  {item.dayandtime}
+                                </p>
+                              </div>
+
+                              {socialLinks.length > 0 && (
+                                <div className="md:col-span-2 lg:col-span-3">
+                                  <label className="text-sm font-medium text-gray-500">
+                                    Social Media
+                                  </label>
+                                  <div className="flex flex-wrap gap-3 mt-2">
+                                    {socialLinks.map((link, i) => (
+                                      <a
+                                        key={i}
+                                        href={link.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="p-2 bg-white border rounded-full hover:bg-gray-100 transition flex items-center justify-center w-9 h-9"
+                                        title={link.platform}
+                                      >
+                                        {getPlatformIcon(link.platform)}
+                                      </a>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 ml-4">
+                            <button
+                              onClick={() => handleEdit(item)}
+                              className="p-2 text-blue-600 hover:bg-blue-100 rounded-full transition-colors"
+                              title="Edit"
+                            >
+                              <MdEdit size={18} />
+                            </button>
+                            <button
+                              onClick={() => handleDelete(item.id)}
+                              disabled={deleteLoading}
+                              className="p-2 text-red-600 hover:bg-red-100 rounded-full transition-colors disabled:opacity-50"
+                              title="Delete"
+                            >
+                              <MdDelete size={18} />
+                            </button>
                           </div>
                         </div>
-
-                        <div className="flex items-center gap-2 ml-4">
-                          <button
-                            onClick={() => handleEdit(item)}
-                            className="p-2 text-blue-600 hover:bg-blue-100 rounded-full transition-colors"
-                            title="Edit"
-                          >
-                            <MdEdit size={18} />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(item.id)}
-                            disabled={deleteLoading}
-                            className="p-2 text-red-600 hover:bg-red-100 rounded-full transition-colors disabled:opacity-50"
-                            title="Delete"
-                          >
-                            <MdDelete size={18} />
-                          </button>
-                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="text-center py-8 bg-gray-50 rounded-lg border border-gray-200">

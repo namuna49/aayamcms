@@ -36,7 +36,6 @@ import DepartmentContactInfo from "./Components/PageComponent/ContactUs/Departme
 import ContactDepartment from "./Components/PageComponent/ContactUs/EligibilityContactDepartment";
 import ContactInformation from "./Components/PageComponent/ContactUs/ContactInformation";
 import EligibilityContactDepartment from "./Components/PageComponent/ContactUs/EligibilityContactDepartment";
-import Eligibility from "./Components/PageComponent/Pages/Eligibility";
 import Requirements from "./Components/PageComponent/Pages/Requirements";
 import ContactAdvice from "./Components/PageComponent/Pages/ContactAdvice";
 import AdmissionTop from "./Components/PageComponent/Pages/AdmissionTop";
@@ -48,15 +47,20 @@ import AddImage from "./Components/PageComponent/Images/AddImage";
 import EditImage from "./Components/PageComponent/Images/EditImage";
 import ViewImagePage from "./Components/PageComponent/Images/ViewImagePage";
 import Team from "./Components/Page/Team";
-import AddEligibility from "./Components/PageComponent/Pages/AddEligibility";
+import Login from "./Components/Page/Login";
+import Eligibility from "./Components/PageComponent/Pages/Eligibility";
+// import AddEligibility from "./Components/PageComponent/Pages/AddEligibility";
 import EditEligibility from "./Components/PageComponent/Pages/EditEligibility";
 
 function App() {
   return (
     <Routes>
+      <Route path="/login" element={<Login />} />
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
         <Route path="/about" element={<About />} />
+
+        {/* {Team} */}
         <Route path="/team" element={<Team />} />
         <Route path="/addteam" element={<AddTeam />} />
         <Route path="/edit/team/:id" element={<EditTeamForm />} />
@@ -75,9 +79,9 @@ function App() {
         <Route path="/faq/add" element={<FaqFormPage />} />
         <Route path="/faq/edit/:id" element={<FaqFormPage />} />
         <Route path="/faq/view/:id" element={<ViewFaqPage />} />
-        <Route path="/eligibility" element={<Eligibility />} />
-        <Route path="/eligibility" element={<AddEligibility />} />
-        <Route path="/eligibility/edit/:id" element={<EditEligibility />} />
+        <Route path="eligibility" element={<Eligibility />} />
+        {/* <Route path="eligibility/add" element={<AddEligibility />} /> */}
+        <Route path="eligibility/edit/:id" element={<EditEligibility />} />
         <Route path="/requirements" element={<Requirements />} />
         <Route path="/contactadvice" element={<ContactAdvice />} />
         <Route path="/admissiontopsection" element={<AdmissionTop />} />

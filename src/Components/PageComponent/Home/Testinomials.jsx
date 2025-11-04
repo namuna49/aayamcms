@@ -40,38 +40,36 @@ export default function Testimonials() {
   if (error) return <p>Error: {error.message}</p>;
 
   const handleDelete = async (id) => {
-    if (window.confirm("Are you sure you want to delete this testimonial?")) {
-      try {
-        await deleteData(`testinomials/${id}`);
-        toast.success("Deleted successfully!");
-        setTimeout(() => refetch(), 300);
-      } catch {
-        toast.error("Delete failed!");
-      }
+    try {
+      await deleteData(`testinomials/${id}`);
+      toast.success("Deleted successfully!");
+      refetch();
+    } catch (err) {
+      toast.error("Delete failed!");
     }
   };
 
   const handleUpdate = async (values, { resetForm }) => {
     try {
-      await patchData("testinomials", editItem.id, values, () => {
-        toast.success("Updated successfully!");
-        setEditItem(null);
-        setShowForm(false);
-        resetForm();
-        setTimeout(() => refetch(), 300);
-      });
-    } catch {
+      await patchData(`testinomials/${editItem.id}`, values);
+      toast.success("Updated successfully!");
+      setEditItem(null);
+      setShowForm(false);
+      resetForm();
+      refetch();
+    } catch (err) {
       toast.error("Update failed!");
     }
   };
 
   const handleCreate = async (values, { resetForm }) => {
     try {
-      await post("testinomials", values, resetForm);
+      await post("testinomials", values);
       toast.success("Created successfully!");
       setShowForm(false);
-      setTimeout(() => refetch(), 300);
-    } catch {
+      resetForm();
+      refetch();
+    } catch (err) {
       toast.error("Create failed!");
     }
   };
@@ -98,13 +96,11 @@ export default function Testimonials() {
         {/* RIGHT PANEL */}
         <div className="w-[75%]">
           <div className="w-full bg-white rounded-xl shadow-lg p-6 flex flex-col gap-6">
-            {/* FORM SECTION */}
             {(showForm || editItem) && (
               <div className="p-4 border border-gray-200 rounded-lg bg-gray-50">
                 <h4 className="text-lg font-semibold mb-3">
                   {editItem ? "Edit Testimonial" : "Add New Testimonial"}
                 </h4>
-
                 <Formik
                   enableReinitialize
                   initialValues={{
@@ -158,7 +154,7 @@ export default function Testimonials() {
                             onChange={(e) => {
                               const file = e.target.files[0];
                               if (file) {
-                                setFieldValue("testomonialimageid", file);
+                                setFieldValue("testomonialimageid", [file]); // <-- use array for API
                                 setFieldValue(
                                   "imageUrl",
                                   URL.createObjectURL(file)
@@ -260,9 +256,9 @@ export default function Testimonials() {
                       className="bg-gray-50 rounded-lg p-4 border border-gray-200 group relative flex flex-col items-center text-center gap-3"
                     >
                       <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-red-500">
-                        {val.testomonialimageid?.imageurl ? (
+                        {val.testomonialimageid?.[0]?.imageurl ? (
                           <img
-                            src={val.testomonialimageid.imageurl}
+                            src={val.testomonialimageid[0].imageurl}
                             alt={val.name}
                             className="w-full h-full object-cover"
                           />
